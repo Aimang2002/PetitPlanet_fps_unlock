@@ -103,9 +103,9 @@ namespace PetitPlanetFPSUnlocker
             LabelPriority.AutoSize = true;
             LabelPriority.Location = new Point(3, 105);
             LabelPriority.Name = "LabelPriority";
-            LabelPriority.Size = new Size(122, 15);
+            LabelPriority.Size = new Size(48, 15);
             LabelPriority.TabIndex = 4;
-            LabelPriority.Text = "Game Process Priority";
+            LabelPriority.Text = "Priority";
             // 
             // CBPowerSave
             // 
