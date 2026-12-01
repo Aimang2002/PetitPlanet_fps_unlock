@@ -1,0 +1,18 @@
+# build output
+bin/
+obj/
+dist/
+publish/
+
+# the tool writes its settings next to the exe
+fps_config.json
+
+# IDEs
+.vs/
+.idea/
+*.user
+*.suo
+
+# OS
+Thumbs.db
+.DS_Store
