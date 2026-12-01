@@ -41,6 +41,7 @@
   .badge { font: 500 12px/1 var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 7px 11px; }
   .badge b { color: var(--text); font-weight: 600; }
   .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .risk { margin: 14px 0 0; font: 500 12.5px/1.5 var(--mono); color: var(--warn); }
   .btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 600; font-size: 14px; padding: 11px 18px; border-radius: 9px; border: 1px solid transparent; }
   .btn.primary { background: var(--accent); color: #06121f; }
   .btn.primary:hover { filter: brightness(1.08); }
@@ -68,26 +69,26 @@
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
   .card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 18px; }
   .card h3 { margin: 0 0 8px; font-size: 15px; }
-  .card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+  .card p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.65; }
   .card .ico { font: 600 11px/1 var(--mono); color: var(--accent); letter-spacing: .12em; display: block; margin-bottom: 10px; }
 
   .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
   .shot { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 12px; }
-  .shot img { width: 100%; max-height: 420px; object-fit: contain; display: block; border-radius: 6px; background: #0a0f16; }
+  .shot img { width: 100%; height: 340px; object-fit: contain; display: block; border-radius: 6px; background: var(--panel-2); }
   .shot figcaption { color: var(--muted); font-size: 12px; margin-top: 10px; text-align: center; }
 
   pre {
     margin: 0; background: #0a0f16; border: 1px solid var(--line); border-radius: 12px;
     padding: 18px 20px; overflow-x: auto; font: 12.5px/1.75 var(--mono); color: #c9d6e4;
   }
-  pre .c { color: #6f8095; }
+  pre .c { color: #8b9cb0; }
   pre .a { color: var(--accent); }
   .how { display: grid; grid-template-columns: 1.05fr .95fr; gap: 18px; align-items: start; }
   .how p { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
 
   .warn { border: 1px solid rgba(240,180,41,.35); background: var(--warn-soft); border-radius: 14px; padding: 20px 22px; }
-  .warn h2 { color: var(--warn); font-size: 17px; margin-bottom: 10px; }
-  .warn ul { margin: 0; padding-left: 20px; color: #d8c9a6; font-size: 13.5px; }
+  .warn h2 { color: var(--warn); font-size: 21px; margin-bottom: 10px; }
+  .warn ul { margin: 0; padding-left: 20px; color: #d8c9a6; font-size: 14.5px; }
   .warn li { margin: 6px 0; }
   .warn strong { color: #f4dcab; }
 
@@ -102,12 +103,14 @@
     h1 { font-size: 32px; }
   }
   @media (max-width: 560px) {
+    .cta { display: grid; grid-template-columns: 1fr 1fr; }
+    h1 .thin { text-wrap: balance; }
     .hero, .how, .grid, .shots { display: block; }
     .hero > * + *, .how > * + *, .grid > * + *, .shots > * + * { margin-top: 14px; }
     pre { font-size: 11px; }
     .wrap { padding: 32px 18px 56px; }
     .grid { grid-template-columns: 1fr; }
-    h1 { font-size: 27px; }
+    h1 { font-size: 24px; }
     .stat .num { font-size: 38px; }
   }
 </style>
@@ -131,6 +134,9 @@
         <a class="btn ghost" href="https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock">GitHub 仓库</a>
         <a class="btn ghost" href="https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock/blob/main/README.md">English README</a>
         <a class="btn ghost" href="https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock/blob/main/README.zh-CN.md">中文 README</a>
+      </div>
+      <p class="risk">仅国服客户端验证 · 使用第三方插件存在封号风险，风险自负</p>
+      <div style="display:none">
       </div>
     </div>
 
@@ -168,7 +174,18 @@
     </div>
   </section>
 
-  <section>
+    <section class="warn">
+    <h2>免责声明</h2>
+    <ul>
+      <li>本工具为<strong>非官方第三方工具</strong>，与米哈游（miHoYo / HoYoverse）及《星布谷地》官方<strong>没有任何关联</strong>，未获其授权或认可。</li>
+      <li>使用本工具或任何第三方插件<strong>可能导致账号被封禁或处罚</strong>，风险由使用者自行承担；请自行阅读并遵守游戏用户协议。</li>
+      <li>目前<strong>仅在国服（CN）客户端验证生效</strong>；国际服未验证，可能无效或触发不同检测。</li>
+      <li>工具只在运行中的游戏进程内写入一个整数，不修改游戏文件、不读写存档；但不保证未来版本仍然安全可用。</li>
+      <li>因使用本工具造成的任何直接或间接后果，与作者无关。</li>
+    </ul>
+  </section>
+
+<section>
     <div class="sec-head"><h2>界面</h2><span class="note">WinForms，沿用 genshin-fps-unlock 布局</span></div>
     <div class="shots">
       <figure class="shot"><img src="settings.png" alt="设置界面"><figcaption>Settings · 常规与启动选项</figcaption></figure>
@@ -185,23 +202,15 @@
         <p>天花板是当前显示器刷新率：垂直同步仍开着。</p>
       </div>
 <pre><span class="c">; 目标帧率被限帧器读取的位置</span>
-8B 05 ?? ?? ?? ??   <span class="c">mov eax, [rip+targetFrameRate]</span>
-85 C0               test eax, eax
-7E ??               jle  skip          <span class="c">; &lt;=0 不限帧</span>
-0F 57 C0            xorps xmm0, xmm0
-F3 0F 2A C0         cvtsi2ss xmm0, eax <span class="c">; 1/fps 帧预算</span></pre>
+8B 05 ?? ?? ?? ??        <span class="c">mov eax, [rip+targetFrameRate]</span>
+0F 5B C9                 <span class="c">cvtdq2ps xmm1, xmm1</span>
+F3 0F 59 0D ?? ?? ?? ??  <span class="c">mulss xmm1, [rip+disp]</span>
+F3 0F 58 C8              <span class="c">addss xmm1, xmm0</span>
+F3 0F 11 4B 1C           <span class="c">movss [rbx+0x1C], xmm1</span>
+85 C0                    <span class="c">test eax, eax</span>
+7E ??                    <span class="c">jle  skip          ; &lt;=0 不限帧</span>
+F3 0F 5E C8              <span class="c">divss xmm1, xmm0    ; 1/fps 帧预算</span></pre>
     </div>
-  </section>
-
-  <section class="warn">
-    <h2>免责声明</h2>
-    <ul>
-      <li>本工具为<strong>非官方第三方工具</strong>，与米哈游（miHoYo / HoYoverse）及《星布谷地》官方<strong>没有任何关联</strong>，未获其授权或认可。</li>
-      <li>使用本工具或任何第三方插件<strong>可能导致账号被封禁或处罚</strong>，风险由使用者自行承担；请自行阅读并遵守游戏用户协议。</li>
-      <li>目前<strong>仅在国服（CN）客户端验证生效</strong>；国际服未验证，可能无效或触发不同检测。</li>
-      <li>工具只在运行中的游戏进程内写入一个整数，不修改游戏文件、不读写存档；但不保证未来版本仍然安全可用。</li>
-      <li>因使用本工具造成的任何直接或间接后果，与作者无关。</li>
-    </ul>
   </section>
 
   <footer>
