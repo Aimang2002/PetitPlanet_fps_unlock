@@ -2,6 +2,8 @@
 
 <https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock> · [English](README.md) · [网页版介绍](docs/index.html)
 
+![Overview](docs/preview.png)
+
 解锁《星布谷地》PC 版的 60 帧上限。
 
 界面沿用 [genshin-fps-unlock](https://github.com/34736384/genshin-fps-unlock)（MIT），解锁后端针对本作重写。
