@@ -1,79 +1,116 @@
+<div align="center">
+
+<img src="docs/icon.png" width="88" alt="PetitPlanet FPS Unlocker">
+
 # PetitPlanet FPS Unlocker
 
-<https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock> · **[中文说明](README.zh-CN.md)** · **[网页版介绍](docs/index.html)**
+**Unlocks the 60 FPS cap in *PetitPlanet* (PC)**
 
-![Overview](docs/preview.png)
+<sub>Writes one integer · no injection · no file edits · signature-based locating</sub>
 
-Unlocks the 60 FPS cap in **PetitPlanet / 星布谷地** (PC).
+<img alt="version" src="https://img.shields.io/badge/version-1.0.0-4EA1FF?style=flat-square">
+<img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-24292f?style=flat-square&logo=windows&logoColor=white">
+<img alt="runtime" src="https://img.shields.io/badge/.NET-8%20Desktop%20Runtime-512BD4?style=flat-square&logo=dotnet&logoColor=white">
+<img alt="verified" src="https://img.shields.io/badge/verified-CN%20client%20only-F0B429?style=flat-square">
+<img alt="license" src="https://img.shields.io/badge/license-MIT-3fb950?style=flat-square">
 
-Fork of [genshin-fps-unlock](https://github.com/34736384/genshin-fps-unlock) (MIT) — the UI is kept as-is,
-the unlock backend is rewritten for this game. No code injection, no file patching: it writes one integer
-inside the running game process and keeps it applied.
+[**Download**](https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock/releases) · [中文说明](README.zh-CN.md) · [How it works](#how-it-works) · [Disclaimer](#disclaimer)
+
+</div>
+
+---
+
+| Measured | Footprint | Locating |
+| :---: | :---: | :---: |
+| **60 → 240 fps**<br><sub>PresentMon, 4K / 240 Hz</sub> | **1 integer**<br><sub>`Application.targetFrameRate`</sub> | **AOB signature**<br><sub>no fixed offsets</sub> |
+
+> [!WARNING]
+> This is an **unofficial third-party tool**, not affiliated with miHoYo or the game's developer. Using third-party
+> plugins **may get your account banned** — use at your own risk. Verified **on the CN client only**; the global
+> build is untested. Full terms: [Disclaimer](#disclaimer).
 
 ## Features
 
-- **FPS unlock** — raises `Application.targetFrameRate`; the variable is located by **AOB signature scan**
-  at runtime, not by a hard-coded offset, so small game updates usually keep working
-- **Keeps the value applied** — the game rewrites it back to 60 (e.g. after logging in), the tool re-applies it
-  every 250 ms
-- **Power saving** — drops to 10 FPS when the game is not the foreground window
-- **Process priority**, tray icon, auto-close, start minimized
-- **Launch options** — resolution, borderless/exclusive fullscreen, monitor selection
-  (Unity switches `-screen-width/-screen-height/-screen-fullscreen/-window-mode/-monitor`)
-- **Attaches to an already running game** — you don't have to start the game from the tool
-- **Update check** — asks the GitHub Releases API for the latest tag (7-day throttle, silent when offline; no
-  telemetry). The About dialog shows the repository link and a *Check updates* button
-
-## Requirements
-
 | | |
-|---|---|
-| OS | Windows 10 / 11 x64 |
-| Runtime | [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (the exe does **not** bundle it) |
-| Rights | Administrator — the app re-launches itself elevated, writing into the game process needs it |
-| Game | tested with `1.0.0` (2026-12) |
-| Server | **CN client only** — the global/OS build is untested and may not work |
+| --- | --- |
+| **FPS unlock** | Rewrites Unity's target frame rate. The game writes 60 back (e.g. after login); the tool re-applies your value every 250 ms |
+| **Signature locating** | Scans the limiter code in `UnityPlayer.dll` at runtime and derives the variable address — small game updates don't need a rebuild |
+| **Safety boundary** | The address is validated (-1..100000) before writing; if the signature doesn't match the tool refuses to run instead of writing blindly |
+| **Power saving** | Drops to 10 fps when the game loses focus, restores on return; plus process priority, tray icon, auto-close, start minimized |
+| **Launch options** | Resolution, borderless / exclusive fullscreen, monitor selection — all through Unity's own switches |
+| **Auto attach** | Start the game first if you like; the tool takes over as soon as the process appears |
+| **Update check** | Queries the latest GitHub release, at most one reminder per version per 7 days, silent when offline |
 
-## Usage
+## Screenshots
 
-1. Run `PetitPlanetFPSUnlocker.exe`.
-2. `Options → Setup` — the install path is detected from the miHoYo launcher registry
-   (`HKCU\Software\miHoYo\HYP\standalone\1_0\hyg_cn\*\hyg_cn\GameInstallPath`), or browse to `PetitPlanet.exe`.
-3. Pick an FPS value and press **Start Game** (or start the game yourself; the tool attaches within a second).
-4. `Options → Settings` for power saving / priority / launch options.
-
-Settings are saved to `fps_config.json` next to the exe.
+<p align="center">
+  <img src="docs/settings.png" width="45%" alt="Settings dialog">
+  &nbsp;&nbsp;
+  <img src="docs/about.png" width="45%" alt="About dialog">
+</p>
 
 ## How it works
 
-The game limits itself through Unity's target frame rate. At runtime the tool scans `UnityPlayer.dll` for the
-frame-statistics code that consumes it (version 1.0.0, variable at `UnityPlayer+0x1E01E60`):
+The game limits itself through Unity's target frame rate. At runtime the tool scans `UnityPlayer.dll` for the code
+that consumes it:
 
-```
+```asm
 8B 05 ?? ?? ?? ??        mov  eax, dword ptr [rip+disp]   ; targetFrameRate
-0F 5B C9                 cvtdq2ps xmm1, xmm1
+0F 5B C9                 cvtdq2ps xmm1, xmm1             ; frame time accumulator
 F3 0F 59 0D ?? ?? ?? ??  mulss xmm1, dword ptr [rip+disp]
 F3 0F 58 C8              addss xmm1, xmm0
-F3 0F 11 4B 1C           movss dword ptr [rbx+0x1C], xmm1  ; frame time accumulator
+F3 0F 11 4B 1C           movss dword ptr [rbx+0x1C], xmm1
 85 C0                    test eax, eax
 7E ??                    jle  skip                        ; <= 0 means unlimited
-...
 F3 0F 5E C8              divss xmm1, xmm0                 ; frame budget = 1/fps
 ```
 
-The `disp32` gives the address of the variable. The tool validates it (current value must be in -1..100000),
-then writes the requested value. If the signature does not match, it refuses to run instead of writing to an
-unverified address — a wrong address would crash the game.
+The `disp32` gives the address of the variable. The tool validates it (current value must be in -1..100000), then
+writes the requested value. **If the signature doesn't match it refuses to run** — writing to a wrong address would
+crash the game.
 
-The ceiling is the current display refresh rate (vsync stays on).
+The ceiling is the current display refresh rate: vsync stays on.
 
-## Known limitations
+## Quick start
 
-- **No HDR / mobile-UI switches.** Those options of the original unlocker are game-specific and were removed.
-- **No vsync toggle** (yet) — the refresh rate is the hard ceiling.
-- The signature is game-build dependent: after a big update the tool may refuse to run until it is re-checked.
-- Unofficial tool. It only writes one integer in memory and does not modify game files or saves; still, no one can
-  guarantee that the game's anti-cheat will never care. Use at your own risk.
+| | |
+| --- | --- |
+| OS | Windows 10 / 11 x64 |
+| Runtime | [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (the exe does **not** bundle it) |
+| Rights | Administrator (the app re-launches itself elevated) |
+| Game | tested with 1.0.0 (2026-12) |
+| Server | **CN client only**; the global build is untested |
+
+1. Run `PetitPlanetFPSUnlocker.exe`
+2. `Options → Setup` — the install path is detected from the launcher registry
+   (`HKCU\Software\miHoYo\HYP\standalone\1_0\hyg_cn\*\hyg_cn\GameInstallPath`), or browse to `PetitPlanet.exe`
+3. Set the frame rate and press **Start Game** — or start the game yourself; the tool attaches automatically
+4. `Options → Settings` for power saving, priority and launch options
+
+Settings live in `fps_config.json` next to the exe.
+
+## Limitations
+
+- **No HDR / mobile-UI switches**: those options of the original unlocker have no effect here (or need to call game
+  functions), so they were removed
+- **No vsync toggle** (yet) — the refresh rate is the hard ceiling
+- The signature is build-dependent: after a large update it may need re-checking
+- Unofficial tool — no guarantee that it stays safe or functional in future versions
+
+## Disclaimer
+
+> [!IMPORTANT]
+> **Please read this section before using the tool.**
+
+- This is an **unofficial third-party tool**. It is **not affiliated with, endorsed by, or authorized by** miHoYo /
+  HoYoverse or the game's developer.
+- Using this tool or any third-party plugin **may lead to a ban or other penalties** on your account. You use it at
+  your own risk, and you are responsible for following the game's terms of service.
+- Verified **on the CN client only**. The global (OS) build has not been tested and may not work, or may be detected
+  differently.
+- The tool writes a single integer into the running game process; it does not modify game files, saves or network
+  traffic. That does not guarantee it stays functional or undetected in future versions.
+- The authors are not liable for any direct or indirect consequence of using this tool.
 
 ## Build
 
@@ -83,28 +120,12 @@ dotnet publish -c ReleaseMin -r win-x64 --self-contained false `
   -o dist
 ```
 
-`--shot <file.png>` renders the main window, the settings dialog and the About dialog to PNGs (self-check helper;
+`--shot <file.png>` renders the main window, the settings dialog and the About dialog to PNGs (self-check helper,
 independent of the desktop state).
 
-## Disclaimer
+## Credits & license
 
-- This is an **unofficial third-party tool**. It is **not affiliated with, endorsed by, or authorized by
-  miHoYo / HoYoverse** or the game's developer.
-- Using this tool or any third-party plugin **may lead to a ban or other penalties** on your account. You use it
-  at your own risk, and you are responsible for complying with the game's terms of service.
-- Verified **only on the CN client**. The global (OS) build has not been tested and may not work, or may be
-  detected differently.
-- The tool writes a single integer into the running game process; it does not modify game files, saves or
-  network traffic. That does not guarantee it stays functional or undetected in future versions.
-- The authors are not liable for any direct or indirect consequence of using this tool.
-
-## Credits
-
-- Upstream: [genshin-fps-unlock](https://github.com/34736384/genshin-fps-unlock) by 34736384 (MIT) — the WinForms
-  UI, config handling and the general approach are taken from there.
-- The application icon is taken from the game executable so the tool is recognizable; it is miHoYo artwork and
-  is not covered by the MIT license. Replace `Resources/icon.ico` if you redistribute this.
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+- UI and general approach based on [genshin-fps-unlock](https://github.com/34736384/genshin-fps-unlock) (MIT, by 34736384)
+- The icon is taken from the game executable for recognizability; it is miHoYo artwork and not covered by the MIT
+  license — replace `Resources/icon.ico` if you redistribute
+- Released under the [MIT license](LICENSE)
