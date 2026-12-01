@@ -1,6 +1,6 @@
 # PetitPlanet FPS Unlocker
 
-<https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock>
+<https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock> · **[中文说明](README.zh-CN.md)** · **[网页版介绍](docs/index.html)**
 
 Unlocks the 60 FPS cap in **PetitPlanet / 星布谷地** (PC).
 
@@ -30,6 +30,7 @@ inside the running game process and keeps it applied.
 | Runtime | [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (the exe does **not** bundle it) |
 | Rights | Administrator — the app re-launches itself elevated, writing into the game process needs it |
 | Game | tested with `1.0.0` (2026-12) |
+| Server | **CN client only** — the global/OS build is untested and may not work |
 
 ## Usage
 
@@ -82,6 +83,18 @@ dotnet publish -c ReleaseMin -r win-x64 --self-contained false `
 
 `--shot <file.png>` renders the main window, the settings dialog and the About dialog to PNGs (self-check helper;
 independent of the desktop state).
+
+## Disclaimer
+
+- This is an **unofficial third-party tool**. It is **not affiliated with, endorsed by, or authorized by
+  miHoYo / HoYoverse** or the game's developer.
+- Using this tool or any third-party plugin **may lead to a ban or other penalties** on your account. You use it
+  at your own risk, and you are responsible for complying with the game's terms of service.
+- Verified **only on the CN client**. The global (OS) build has not been tested and may not work, or may be
+  detected differently.
+- The tool writes a single integer into the running game process; it does not modify game files, saves or
+  network traffic. That does not guarantee it stays functional or undetected in future versions.
+- The authors are not liable for any direct or indirect consequence of using this tool.
 
 ## Credits
 
