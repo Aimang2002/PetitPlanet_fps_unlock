@@ -89,8 +89,8 @@ namespace PetitPlanetFPSUnlocker
                     "无边框窗口运行（Unity -popupwindow）。\n与「全屏」互斥。\n可与自定义分辨率搭配。"));
                 CBCustomRes.Text = L10n.T("Custom Resolution", "自定义分辨率");
                 ToolTipSettings.SetToolTip(CBCustomRes, L10n.T(
-                    "Windowed only, not available in fullscreen.\nThe game overrides the resolution ~6s after launch;\nthe tool resizes the window afterwards and restores it on exit.",
-                    "仅窗口化下可用，勾选全屏时不可选。\n游戏启动约 6 秒后会覆盖分辨率，\n工具等它应用完再改窗口，退出时还原。"));
+                    "Works in fullscreen and windowed mode.\nFullscreen: the desktop display mode is switched temporarily (highest refresh rate available for that resolution) and restored on exit.\nWindowed: the game overrides the resolution ~6s after launch;\nthe tool resizes the window afterwards and restores it on exit.",
+                    "全屏与窗口化下均可用。\n全屏：启动前临时切换桌面显示模式（自动选该分辨率下最高刷新率），退出时还原。\n窗口化：游戏启动约 6 秒后会覆盖分辨率，\n工具等它应用完再改窗口，退出时还原。"));
                 LabelCustomRes.Text = L10n.T("Resolution:", "分辨率:");
                 LabelWindowMode.Text = L10n.T("Fullscreen Mode:", "全屏模式:");
                 UpdateComboItemsPreserveSelection(ComboFullscreenMode, new[]
@@ -133,10 +133,10 @@ namespace PetitPlanetFPSUnlocker
             var fullscreen = CBFullscreen.Checked;
             var customRes = CBCustomRes.Checked;
 
-            // 全屏时游戏用的是桌面分辨率，自定义分辨率整项禁用
-            CBCustomRes.Enabled = !fullscreen;
-            InputResX.Enabled = !fullscreen && customRes;
-            InputResY.Enabled = !fullscreen && customRes;
+            // 全屏 + 自定义分辨率 = 启动前后临时切换桌面显示模式（游戏的无边框全屏窗口会跟随）
+            CBCustomRes.Enabled = true;
+            InputResX.Enabled = customRes;
+            InputResY.Enabled = customRes;
             ComboFullscreenMode.Enabled = fullscreen;
         }
 
@@ -145,13 +145,12 @@ namespace PetitPlanetFPSUnlocker
             if (_syncingLaunchOptions)
                 return;
 
-            // 「全屏」与「无边框窗口化」互斥；「全屏」下自定义分辨率没有意义，直接取消并禁用
+            // 「全屏」与「无边框窗口化」互斥
             _syncingLaunchOptions = true;
             try {
                 if (ReferenceEquals(sender, CBFullscreen)) {
                     if (CBFullscreen.Checked) {
                         CBBorderless.Checked = false;
-                        CBCustomRes.Checked = false;
                     }
                 }
                 else if (ReferenceEquals(sender, CBBorderless) && CBBorderless.Checked) {
@@ -173,10 +172,6 @@ namespace PetitPlanetFPSUnlocker
                 CBFullscreen.Checked = _config.Fullscreen;
                 CBBorderless.Checked = _config.BorderlessWindowed;
                 CBCustomRes.Checked = _config.UseCustomRes;
-
-                // 兼容旧配置：曾经允许「全屏 + 自定义分辨率」并存，这里让界面回到新规则
-                if (CBFullscreen.Checked)
-                    CBCustomRes.Checked = false;
             }
             finally {
                 _syncingLaunchOptions = false;

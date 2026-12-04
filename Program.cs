@@ -77,6 +77,7 @@ namespace PetitPlanetFPSUnlocker
             services.AddTransient<SetupForm>();
             services.AddSingleton<ConfigService>();
             services.AddSingleton<GameDisplayService>();
+            services.AddSingleton<DesktopModeService>();
             services.AddSingleton<MemoryService>();
             services.AddSingleton<ProcessService>();
 

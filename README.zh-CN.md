@@ -8,7 +8,7 @@
 
 <sub>只写一个整数 · 不注入 · 不改游戏文件 · 特征码定位</sub>
 
-<img alt="version" src="https://img.shields.io/badge/version-1.1.0-4EA1FF?style=flat-square">
+<img alt="version" src="https://img.shields.io/badge/version-1.2.0-4EA1FF?style=flat-square">
 <img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-24292f?style=flat-square&logo=windows&logoColor=white">
 <img alt="runtime" src="https://img.shields.io/badge/.NET-8%20Desktop%20Runtime-512BD4?style=flat-square&logo=dotnet&logoColor=white">
 <img alt="verified" src="https://img.shields.io/badge/verified-CN%20client%20only-F0B429?style=flat-square">
@@ -37,6 +37,7 @@
 | **安全边界** | 命中后先校验值域（-1..100000）再写入；特征码不匹配直接拒绝运行，不盲写地址 |
 | **后台降帧** | 游戏失焦时降到 10 fps，回到游戏自动恢复；另有进程优先级、托盘、自动关闭、最小化启动 |
 | **启动参数** | 无边框窗口化 / 无边框 / 独占全屏、指定显示器；「无边框窗口化」与「全屏」互斥 |
+| **自定义分辨率** | 全屏与窗口化均可用：全屏走临时切换桌面显示模式（自动选该分辨率下最高刷新率），窗口化走启动后改窗口 |
 | **自动挂载** | 先开游戏再开工具也行，检测到进程即接管 |
 | **更新检测** | 查询 GitHub Releases 最新版本，同一版本 7 天内只提醒一次；断网时静默 |
 
@@ -88,10 +89,12 @@ F3 0F 5E C8              divss xmm1, xmm0                 ; 1/fps 帧预算
 
 ## 已知限制
 
-- **自定义分辨率只在窗口化时生效**：本作启动约 6 秒后会用「游戏内显示设置」把自己再应用一次（分辨率 + 全屏模式），
+- **全屏自定义分辨率 = 临时切换桌面显示模式**：本作的无边框全屏窗口完全跟随桌面模式切换（实测），
+  工具在游戏启动后把桌面切到目标分辨率——同一分辨率有多档刷新率时自动选最高的，避免把垂直同步
+  天花板一起拉低——游戏或工具退出时显式重放原模式。显示器不支持的分辨率会提示后按原分辨率启动。
+- **窗口化自定义分辨率**：本作启动约 6 秒后会用「游戏内显示设置」把自己再应用一次（分辨率 + 全屏模式），
   并且无视 Unity 的 `-screen-width` / `-screen-height` 和 `Screenmanager` 那套 PlayerPrefs。工具的做法是在启动前把游戏
-  临时标记为窗口化，等那次应用过去后再把游戏窗口改成目标尺寸，游戏退出时还原你的设置。勾选「全屏」时分辨率由桌面决定，
-  因此分辨率输入框会被禁用。
+  临时标记为窗口化，等那次应用过去后再把游戏窗口改成目标尺寸，游戏退出时还原你的设置。
 - **「无边框窗口化」会临时改写游戏的显示偏好**：走的是 Unity 原生 `-popupwindow`，与「无边框窗口化」搭配的
   `自定义分辨率` 即可无标题栏跑在更小的分辨率上。工具或游戏退出时恢复你的设置；若工具被强杀，游戏下次会以窗口化启动，
   进游戏图像设置改回即可。

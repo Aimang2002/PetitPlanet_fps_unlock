@@ -8,7 +8,7 @@
 
 <sub>Writes one integer · no injection · no file edits · signature-based locating</sub>
 
-<img alt="version" src="https://img.shields.io/badge/version-1.1.0-4EA1FF?style=flat-square">
+<img alt="version" src="https://img.shields.io/badge/version-1.2.0-4EA1FF?style=flat-square">
 <img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-24292f?style=flat-square&logo=windows&logoColor=white">
 <img alt="runtime" src="https://img.shields.io/badge/.NET-8%20Desktop%20Runtime-512BD4?style=flat-square&logo=dotnet&logoColor=white">
 <img alt="verified" src="https://img.shields.io/badge/verified-CN%20client%20only-F0B429?style=flat-square">
@@ -38,6 +38,7 @@
 | **Safety boundary** | The address is validated (-1..100000) before writing; if the signature doesn't match the tool refuses to run instead of writing blindly |
 | **Power saving** | Drops to 10 fps when the game loses focus, restores on return; plus process priority, tray icon, auto-close, start minimized |
 | **Launch options** | Borderless window / borderless fullscreen / exclusive fullscreen and monitor selection; borderless window and fullscreen are mutually exclusive |
+| **Custom resolution** | Works in fullscreen and windowed mode. Fullscreen: temporarily switches the desktop display mode (picks the highest refresh rate available for that resolution) and restores it on exit. Windowed: resizes the game window after the game applies its own settings |
 | **Auto attach** | Start the game first if you like; the tool takes over as soon as the process appears |
 | **Update check** | Queries the latest GitHub release, at most one reminder per version per 7 days, silent when offline |
 
@@ -91,11 +92,15 @@ Settings live in `fps_config.json` next to the exe.
 
 ## Limitations
 
-- **Custom resolution works in windowed mode only**: about 6 seconds after launch the game applies its own display settings
+- **Fullscreen custom resolution = temporary desktop display-mode switch**: the game's borderless-fullscreen window
+  follows desktop mode changes (verified live). Right after the game process is created the tool switches the desktop
+  to the requested resolution — picking the highest refresh rate available for it, so the vsync ceiling doesn't drop
+  along with the resolution — and explicitly replays the saved original mode when the game or the tool exits.
+  If the display doesn't support the requested resolution, the tool warns and starts at the original one.
+- **Windowed custom resolution**: about 6 seconds after launch the game applies its own display settings
   (resolution + fullscreen mode) and ignores Unity's `-screen-width` / `-screen-height` as well as the `Screenmanager`
   PlayerPrefs. The unlocker therefore marks the game as *windowed* in its own settings right before launch, waits for that
-  pass, then resizes the game window to the requested size, and restores your settings when the game exits. With
-  "Fullscreen" checked the resolution is whatever the desktop uses, so the fields are disabled.
+  pass, then resizes the game window to the requested size, and restores your settings when the game exits.
 - **"Borderless window" temporarily rewrites the game's display preference**: it uses Unity's own `-popupwindow`, and it is
   mutually exclusive with "Fullscreen". Combined with "Custom Resolution" you get a frameless window at a smaller
   resolution. Your settings are restored when the game (or the unlocker) exits; if the tool is force-killed, the game will

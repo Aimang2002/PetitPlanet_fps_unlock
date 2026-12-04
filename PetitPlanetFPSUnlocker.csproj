@@ -21,8 +21,8 @@
     <Product>PetitPlanet FPS Unlocker</Product>
     <AssemblyTitle>PetitPlanet FPS Unlocker</AssemblyTitle>
     <Description>Frame rate unlocker for PetitPlanet (星布谷地)</Description>
-    <Version>1.1.0</Version>
-    <FileVersion>1.1.0.0</FileVersion>
+    <Version>1.2.0</Version>
+    <FileVersion>1.2.0.0</FileVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)'=='ReleaseMin'">

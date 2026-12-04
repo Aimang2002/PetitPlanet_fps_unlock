@@ -21,13 +21,15 @@ namespace PetitPlanetFPSUnlocker.Service
         private readonly Config _config;
         private readonly MemoryService _memoryService;
         private readonly GameDisplayService _gameDisplayService;
+        private readonly DesktopModeService _desktopModeService;
         private DateTime _gameStartedAt = DateTime.MinValue;
 
-        public ProcessService(ConfigService configService, MemoryService memoryService, GameDisplayService gameDisplayService)
+        public ProcessService(ConfigService configService, MemoryService memoryService, GameDisplayService gameDisplayService, DesktopModeService desktopModeService)
         {
             _config = configService.Config;
             _memoryService = memoryService;
             _gameDisplayService = gameDisplayService;
+            _desktopModeService = desktopModeService;
 
             _ = Task.Run(UnlockerPoll, _cts.Token);
         }
@@ -80,6 +82,17 @@ namespace PetitPlanetFPSUnlocker.Service
             _gameStartedAt = DateTime.UtcNow;
 
             Native.CloseHandle(pi.hThread);
+
+            // 全屏 + 自定义分辨率：启动后立刻把桌面切到目标分辨率（自动选最高刷新率的模式）。
+            // 放在 CreateProcess 之后是为了避开 UnlockerPoll 的空转分支（游戏进程不在时会把
+            // 显示状态还原）；本作的无边框全屏窗口会跟随桌面模式，切换晚于进程创建也来得及
+            // （它自己那次显示设置应用在 T+6s，且运行中也跟随桌面模式切换，实测）。
+            if (_config.Fullscreen && _config.UseCustomRes &&
+                !_desktopModeService.Switch(_config.CustomResX, _config.CustomResY, _config.MonitorNum, out var modeError)) {
+                MessageBox.Show(modeError, L10n.T("Display mode", "显示模式"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+
             return true;
         }
 
@@ -87,6 +100,7 @@ namespace PetitPlanetFPSUnlocker.Service
         {
             _cts.Cancel();
             _gameDisplayService.Restore();
+            _desktopModeService.Restore();
             if (_gameHandle != IntPtr.Zero)
                 Native.CloseHandle(_gameHandle);
             _memoryService.Dispose();
@@ -118,8 +132,9 @@ namespace PetitPlanetFPSUnlocker.Service
                     continue;
                 }
                 if (process == null) {
-                    // 游戏没起来（或已退出），别把游戏偏好留在窗口化状态
+                    // 游戏没起来（或已退出），别把显示状态留在修改后的样子
                     _gameDisplayService.Restore();
+                    _desktopModeService.Restore();
                     continue;
                 }
 
@@ -160,6 +175,7 @@ namespace PetitPlanetFPSUnlocker.Service
 
                 _memoryService.OnGameExit();
                 _gameDisplayService.Restore();
+                _desktopModeService.Restore();
 
                 if (_gameHandle != IntPtr.Zero && _config.AutoClose) {
                     Application.Exit();
