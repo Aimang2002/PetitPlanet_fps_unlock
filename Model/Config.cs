@@ -25,6 +25,7 @@ namespace PetitPlanetFPSUnlocker.Model
         public int MonitorNum { get; set; } = 1;
         public int Priority { get; set; } = 3;
         public string AdditionalCommandLine { get; set; } = "";
+        public string Language { get; set; } = "auto";
 
         /// <summary>上次提示过的版本 tag（同一版本 7 天内不再打扰）</summary>
         public string LastNotifiedVersion { get; set; } = "";

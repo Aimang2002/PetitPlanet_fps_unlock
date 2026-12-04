@@ -32,12 +32,12 @@ namespace PetitPlanetFPSUnlocker.Service
         public bool StartGame()
         {
             if (!File.Exists(_config.GamePath)) {
-                MessageBox.Show(@"Game path is invalid.", @"Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(L10n.T("Game path is invalid.", "游戏路径无效。"), L10n.T("Error", "错误"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
 
             if (IsGameRunning()) {
-                MessageBox.Show(@"An instance of the game is already running.", @"Error", MessageBoxButtons.OK,
+                MessageBox.Show(L10n.T("An instance of the game is already running.", "游戏已在运行中。"), L10n.T("Error", "错误"), MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
                 return false;
             }
@@ -52,8 +52,9 @@ namespace PetitPlanetFPSUnlocker.Service
 
             if (!Native.CreateProcess(_config.GamePath, BuildCommandLine(), IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, gameFolder, ref si, out var pi)) {
                 MessageBox.Show(
-                    $@"CreateProcess failed ({Marshal.GetLastWin32Error()}){Environment.NewLine} {Marshal.GetLastPInvokeErrorMessage()}",
-                    @"Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    L10n.T($"CreateProcess failed ({Marshal.GetLastWin32Error()}){Environment.NewLine} {Marshal.GetLastPInvokeErrorMessage()}",
+                           $"创建游戏进程失败 ({Marshal.GetLastWin32Error()}){Environment.NewLine} {Marshal.GetLastPInvokeErrorMessage()}"),
+                    L10n.T("Error", "错误"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
 
@@ -118,8 +119,9 @@ namespace PetitPlanetFPSUnlocker.Service
 
                 if (!_memoryService.Start(process.Id, gamePath)) {
                     MessageBox.Show(_memoryService.LastError + Environment.NewLine + Environment.NewLine +
-                                    @"请在 Options → Setup 里确认游戏路径（PetitPlanet.exe）。",
-                        @"Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                                    L10n.T("Please verify the game path (PetitPlanet.exe) in Options → Setup.",
+                                           "请在 选项 → 路径设置 里确认游戏路径（PetitPlanet.exe）。"),
+                        L10n.T("Error", "错误"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
 

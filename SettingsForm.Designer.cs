@@ -28,6 +28,8 @@ namespace PetitPlanetFPSUnlocker
             LabelAutoSave = new Label();
             TabCtrlSettings = new TabControl();
             TabGeneral = new TabPage();
+            ComboLanguage = new ComboBox();
+            LabelLanguage = new Label();
             ComboPriority = new ComboBox();
             LabelPriority = new Label();
             CBPowerSave = new CheckBox();
@@ -75,6 +77,8 @@ namespace PetitPlanetFPSUnlocker
             // 
             // TabGeneral
             // 
+            TabGeneral.Controls.Add(ComboLanguage);
+            TabGeneral.Controls.Add(LabelLanguage);
             TabGeneral.Controls.Add(ComboPriority);
             TabGeneral.Controls.Add(LabelPriority);
             TabGeneral.Controls.Add(CBPowerSave);
@@ -106,6 +110,26 @@ namespace PetitPlanetFPSUnlocker
             LabelPriority.Size = new Size(48, 15);
             LabelPriority.TabIndex = 4;
             LabelPriority.Text = "Priority";
+            // 
+            // LabelLanguage
+            // 
+            LabelLanguage.AutoSize = true;
+            LabelLanguage.Location = new Point(3, 136);
+            LabelLanguage.Name = "LabelLanguage";
+            LabelLanguage.Size = new Size(60, 15);
+            LabelLanguage.TabIndex = 6;
+            LabelLanguage.Text = "Language";
+            // 
+            // ComboLanguage
+            // 
+            ComboLanguage.DropDownStyle = ComboBoxStyle.DropDownList;
+            ComboLanguage.FormattingEnabled = true;
+            ComboLanguage.Items.AddRange(new object[] { "Follow System", "简体中文", "English" });
+            ComboLanguage.Location = new Point(125, 133);
+            ComboLanguage.Name = "ComboLanguage";
+            ComboLanguage.Size = new Size(121, 23);
+            ComboLanguage.TabIndex = 7;
+            ComboLanguage.SelectedIndexChanged += ComboLanguage_SelectedIndexChanged;
             // 
             // CBPowerSave
             // 
@@ -299,6 +323,8 @@ namespace PetitPlanetFPSUnlocker
         private TabPage TabLaunchOptions;
         private ComboBox ComboPriority;
         private Label LabelPriority;
+        private ComboBox ComboLanguage;
+        private Label LabelLanguage;
         private CheckBox CBPowerSave;
         private CheckBox CBAutoClose;
         private CheckBox CBStartMinimized;

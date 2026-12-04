@@ -25,6 +25,8 @@ namespace PetitPlanetFPSUnlocker
             _config = _configService.Config;
             _processService = processService;
             SetupBindings();
+            ApplyLocalization();
+            L10n.LanguageChanged += OnLanguageChanged;
 
             // 上游 resx 里嵌的是《原神》图标；这里统一换成可执行文件自己的图标
             try {
@@ -45,9 +47,38 @@ namespace PetitPlanetFPSUnlocker
 
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
+            L10n.LanguageChanged -= OnLanguageChanged;
             _configService.Save();
             _processService.OnFormClosing();
             NotifyIconMain.Visible = false;
+        }
+
+        private void OnLanguageChanged()
+        {
+            if (InvokeRequired) {
+                Invoke(ApplyLocalization);
+                return;
+            }
+            ApplyLocalization();
+        }
+
+        private void ApplyLocalization()
+        {
+            var appTitle = L10n.T("PetitPlanet FPS Unlocker", "星布谷地 FPS 解锁器");
+            Text = appTitle;
+            optionsToolStripMenuItem.Text = L10n.T("Options", "选项");
+            SettingsMenuItem.Text = L10n.T("Settings", "设置");
+            SetupMenuItem.Text = L10n.T("Setup", "路径设置");
+            AboutMenuItem.Text = L10n.T("About", "关于");
+            LabelFPS.Text = L10n.T("FPS:", "帧率:");
+            CBAutoStart.Text = L10n.T("Start Game Automatically", "自动启动游戏");
+            ToolTipMain.SetToolTip(CBAutoStart, L10n.T("This will take effect on subsequent launch", "将在下次启动时生效"));
+            BtnStartGame.Text = L10n.T("Start Game", "启动游戏");
+            NotifyIconMain.BalloonTipTitle = appTitle;
+            NotifyIconMain.BalloonTipText = L10n.T("Minimized to tray", "已最小化到托盘");
+            NotifyIconMain.Text = $@"{appTitle} (FPS: {_config.FPSTarget})";
+            StartGameMenuItem.Text = L10n.T("Start Game", "启动游戏");
+            ExitMenuItem.Text = L10n.T("Exit", "退出");
         }
 
         private void MainForm_Load(object sender, EventArgs e)
@@ -69,16 +100,18 @@ namespace PetitPlanetFPSUnlocker
 
             if (info == null) {
                 if (manual) {
-                    MessageBox.Show(@"无法获取版本信息（网络问题，或仓库还没有发布 Release）。",
-                        @"Check updates", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(
+                        L10n.T("Failed to fetch version info (network error, or no Release published yet).", "无法获取版本信息（网络问题，或仓库还没有发布 Release）。"),
+                        L10n.T("Check updates", "检查更新"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
                 return;
             }
 
             if (!UpdateChecker.IsNewer(info)) {
                 if (manual) {
-                    MessageBox.Show($@"已是最新版本 v{AppInfo.CurrentVersion}。",
-                        @"Check updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(
+                        L10n.T($"Already on the latest version v{AppInfo.CurrentVersion}.", $"已是最新版本 v{AppInfo.CurrentVersion}。"),
+                        L10n.T("Check updates", "检查更新"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 return;
             }
@@ -90,8 +123,10 @@ namespace PetitPlanetFPSUnlocker
             _config.LastNotifyUnixSeconds = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
             var result = MessageBox.Show(
-                $@"发现新版本 {info.Tag}（当前 v{AppInfo.CurrentVersion}）。{Environment.NewLine}是否打开下载页？",
-                @"PetitPlanet FPS Unlocker", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                L10n.T($"New version {info.Tag} found (current v{AppInfo.CurrentVersion}).{Environment.NewLine}Open download page?",
+                       $"发现新版本 {info.Tag}（当前 v{AppInfo.CurrentVersion}）。{Environment.NewLine}是否打开下载页？"),
+                L10n.T("PetitPlanet FPS Unlocker", "星布谷地 FPS 解锁器"),
+                MessageBoxButtons.YesNo, MessageBoxIcon.Information);
 
             if (result == DialogResult.Yes) {
                 try {
@@ -154,7 +189,7 @@ namespace PetitPlanetFPSUnlocker
         {
             if (!_notifyOnce) {
                 NotifyIconMain.Visible = true;
-                NotifyIconMain.Text = $@"PetitPlanet FPS Unlocker (FPS: {_config.FPSTarget})";
+                NotifyIconMain.Text = $@"{L10n.T("PetitPlanet FPS Unlocker", "星布谷地 FPS 解锁器")} (FPS: {_config.FPSTarget})";
                 NotifyIconMain.ShowBalloonTip(500);
                 _notifyOnce = true;
             }
