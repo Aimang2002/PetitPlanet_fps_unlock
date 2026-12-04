@@ -44,6 +44,7 @@ namespace PetitPlanetFPSUnlocker
             LabelX = new Label();
             InputResX = new NumericUpDown();
             LabelCustomRes = new Label();
+            CBBorderless = new CheckBox();
             CBCustomRes = new CheckBox();
             CBFullscreen = new CheckBox();
             ToolTipSettings = new ToolTip(components);
@@ -174,6 +175,7 @@ namespace PetitPlanetFPSUnlocker
             TabLaunchOptions.Controls.Add(LabelX);
             TabLaunchOptions.Controls.Add(InputResX);
             TabLaunchOptions.Controls.Add(LabelCustomRes);
+            TabLaunchOptions.Controls.Add(CBBorderless);
             TabLaunchOptions.Controls.Add(CBCustomRes);
             TabLaunchOptions.Controls.Add(CBFullscreen);
             TabLaunchOptions.Location = new Point(4, 24);
@@ -270,6 +272,18 @@ namespace PetitPlanetFPSUnlocker
             CBCustomRes.Text = "Custom Resolution";
             CBCustomRes.UseVisualStyleBackColor = true;
             CBCustomRes.CheckStateChanged += LaunchOptionsChanged;
+
+            // 
+            // CBBorderless
+            // 
+            CBBorderless.AutoSize = true;
+            CBBorderless.Location = new Point(111, 6);
+            CBBorderless.Name = "CBBorderless";
+            CBBorderless.Size = new Size(120, 19);
+            CBBorderless.TabIndex = 11;
+            CBBorderless.Text = "Borderless window";
+            CBBorderless.UseVisualStyleBackColor = true;
+            CBBorderless.CheckStateChanged += LaunchOptionsChanged;
             // 
             // CBFullscreen
             // 
@@ -332,6 +346,7 @@ namespace PetitPlanetFPSUnlocker
         private Label LabelX;
         private NumericUpDown InputResX;
         private Label LabelCustomRes;
+        private CheckBox CBBorderless;
         private CheckBox CBCustomRes;
         private CheckBox CBFullscreen;
         private NumericUpDown InputMonitorNum;

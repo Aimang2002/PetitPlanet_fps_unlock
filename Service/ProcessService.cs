@@ -20,11 +20,14 @@ namespace PetitPlanetFPSUnlocker.Service
 
         private readonly Config _config;
         private readonly MemoryService _memoryService;
+        private readonly GameDisplayService _gameDisplayService;
+        private DateTime _gameStartedAt = DateTime.MinValue;
 
-        public ProcessService(ConfigService configService, MemoryService memoryService)
+        public ProcessService(ConfigService configService, MemoryService memoryService, GameDisplayService gameDisplayService)
         {
             _config = configService.Config;
             _memoryService = memoryService;
+            _gameDisplayService = gameDisplayService;
 
             _ = Task.Run(UnlockerPoll, _cts.Token);
         }
@@ -50,7 +53,21 @@ namespace PetitPlanetFPSUnlocker.Service
             STARTUPINFO si = new();
             var gameFolder = Path.GetDirectoryName(_config.GamePath);
 
+            // 需要游戏以窗口方式运行时，得先改它自己的显示设置：
+            // 只靠启动参数/PlayerPrefs 会被它启动约 6 秒后自己那次应用覆盖掉。
+            var wantWindowedDisplay = !_config.Fullscreen && (_config.UseCustomRes || _config.BorderlessWindowed);
+            if (wantWindowedDisplay &&
+                !_gameDisplayService.PrepareWindowed(
+                    _config.GamePath,
+                    _config.UseCustomRes ? _config.CustomResX : 0,
+                    _config.UseCustomRes ? _config.CustomResY : 0,
+                    out var displayError)) {
+                MessageBox.Show(displayError, L10n.T("Display mode", "显示模式"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+
             if (!Native.CreateProcess(_config.GamePath, BuildCommandLine(), IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, gameFolder, ref si, out var pi)) {
+                _gameDisplayService.Restore();
                 MessageBox.Show(
                     L10n.T($"CreateProcess failed ({Marshal.GetLastWin32Error()}){Environment.NewLine} {Marshal.GetLastPInvokeErrorMessage()}",
                            $"创建游戏进程失败 ({Marshal.GetLastWin32Error()}){Environment.NewLine} {Marshal.GetLastPInvokeErrorMessage()}"),
@@ -60,6 +77,7 @@ namespace PetitPlanetFPSUnlocker.Service
 
             _gamePid = pi.dwProcessId;
             _gameHandle = pi.hProcess;
+            _gameStartedAt = DateTime.UtcNow;
 
             Native.CloseHandle(pi.hThread);
             return true;
@@ -68,6 +86,7 @@ namespace PetitPlanetFPSUnlocker.Service
         public void OnFormClosing()
         {
             _cts.Cancel();
+            _gameDisplayService.Restore();
             if (_gameHandle != IntPtr.Zero)
                 Native.CloseHandle(_gameHandle);
             _memoryService.Dispose();
@@ -98,10 +117,13 @@ namespace PetitPlanetFPSUnlocker.Service
                 catch {
                     continue;
                 }
-                if (process == null)
+                if (process == null) {
+                    // 游戏没起来（或已退出），别把游戏偏好留在窗口化状态
+                    _gameDisplayService.Restore();
                     continue;
+                }
 
-                while (!ProcessUtils.IsWindowDrawing(process.MainWindowHandle) && !_cts.IsCancellationRequested)
+                while (!ProcessUtils.IsWindowDrawing(process.MainWindowHandle) && !_cts.IsCancellationRequested && !process.HasExited)
                     await Task.Delay(1000, _cts.Token);
 
                 var gamePath = _config.GamePath;
@@ -127,12 +149,17 @@ namespace PetitPlanetFPSUnlocker.Service
 
                 _memoryService.SetPriority(_config.Priority);
 
+                // 自定义分辨率：等游戏自己那次设置应用完，再把窗口改到目标尺寸
+                if (_gameDisplayService.HasPendingRestore && _config.UseCustomRes)
+                    _ = Task.Run(() => ApplyCustomWindowSizeAsync(process));
+
                 while (!process.HasExited && !_cts.IsCancellationRequested) {
                     _memoryService.Update();
                     await Task.Delay(250, _cts.Token);
                 }
 
                 _memoryService.OnGameExit();
+                _gameDisplayService.Restore();
 
                 if (_gameHandle != IntPtr.Zero && _config.AutoClose) {
                     Application.Exit();
@@ -142,15 +169,75 @@ namespace PetitPlanetFPSUnlocker.Service
             }
         }
 
+        /// <summary>
+        /// 本作启动约 6 秒后会用「游戏内显示设置」把自己的分辨率再应用一次，
+        /// 在那之前对窗口做的任何尺寸改动都会被覆盖（实测：1.7s 改 → 6.9s 被改回；
+        /// 11s 改 → 稳定保持）。所以这里等它应用完再动手，必要时补几次。
+        /// </summary>
+        private async Task ApplyCustomWindowSizeAsync(Process process)
+        {
+            var targetWidth = _config.CustomResX;
+            var targetHeight = _config.CustomResY;
+            if (targetWidth <= 0 || targetHeight <= 0)
+                return;
+
+            var startedAt = _gameStartedAt == DateTime.MinValue ? DateTime.UtcNow : _gameStartedAt;
+            var lastSize = string.Empty;
+            var stableSince = DateTime.UtcNow;
+
+            try {
+                // 窗口出现 + 尺寸稳定 2.5 秒 + 距启动至少 7 秒，才算游戏自己应用完了
+                while (!_cts.IsCancellationRequested && !process.HasExited) {
+                    var (width, height) = GameDisplayService.GetClientSize(process);
+                    if (width > 0) {
+                        var size = $"{width}x{height}";
+                        if (size != lastSize) {
+                            lastSize = size;
+                            stableSince = DateTime.UtcNow;
+                        }
+                        else if ((DateTime.UtcNow - startedAt).TotalSeconds >= 7 &&
+                                 (DateTime.UtcNow - stableSince).TotalSeconds >= 2.5) {
+                            break;
+                        }
+                    }
+                    await Task.Delay(300, _cts.Token);
+                }
+
+                for (var attempt = 0; attempt < 3; attempt++) {
+                    if (_cts.IsCancellationRequested || process.HasExited)
+                        return;
+
+                    if (GameDisplayService.SetClientSize(process, targetWidth, targetHeight)) {
+                        await Task.Delay(2500, _cts.Token);
+                        var (width, height) = GameDisplayService.GetClientSize(process);
+                        if (width == targetWidth && height == targetHeight)
+                            return;
+                    }
+                    await Task.Delay(1000, _cts.Token);
+                }
+            }
+            catch (OperationCanceledException) {
+                // 工具正在退出，正常路径
+            }
+            catch {
+                // 窗口操作失败不影响帧率解锁，静默忽略
+            }
+        }
+
         private const string ProcessName = "PetitPlanet";
 
         private string BuildCommandLine()
         {
             string commandLine = $"{_config.GamePath} ";
 
-            // 本作 UnityPlayer 里保留了 screen-* / window-mode / monitor 这些开关（无 popupwindow）
+            // -screen-width/-screen-height 本作不认（实测），分辨率由 GameDisplayService 改窗口实现；
+            // 这两个参数保留只为兼容其它 Unity 构建
             if (_config.UseCustomRes)
                 commandLine += $"-screen-width {_config.CustomResX} -screen-height {_config.CustomResY} ";
+
+            // 窗口化 + 自定义分辨率时用无边框窗口（-popupwindow 是 Unity 原生开关，实测生效）
+            if (_config.BorderlessWindowed && !_config.Fullscreen)
+                commandLine += "-popupwindow ";
 
             commandLine += $"-screen-fullscreen {(_config.Fullscreen ? 1 : 0)} ";
             if (_config.Fullscreen)

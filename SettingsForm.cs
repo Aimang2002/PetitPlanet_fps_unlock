@@ -18,6 +18,7 @@ namespace PetitPlanetFPSUnlocker
         private readonly ConfigService _configService;
         private readonly Config _config;
         private bool _isUpdatingLanguage;
+        private bool _syncingLaunchOptions;
 
         public SettingsForm(ConfigService configService)
         {
@@ -39,6 +40,7 @@ namespace PetitPlanetFPSUnlocker
 
             // Launch Options
             CBFullscreen.DataBindings.Add("Checked", _config, "Fullscreen", true, DataSourceUpdateMode.OnPropertyChanged);
+            CBBorderless.DataBindings.Add("Checked", _config, "BorderlessWindowed", true, DataSourceUpdateMode.OnPropertyChanged);
             CBCustomRes.DataBindings.Add("Checked", _config, "UseCustomRes", true, DataSourceUpdateMode.OnPropertyChanged);
             InputResX.DataBindings.Add("Value", _config, "CustomResX", true, DataSourceUpdateMode.OnPropertyChanged);
             InputResY.DataBindings.Add("Value", _config, "CustomResY", true, DataSourceUpdateMode.OnPropertyChanged);
@@ -81,7 +83,14 @@ namespace PetitPlanetFPSUnlocker
                 ComboLanguage.SelectedIndex = L10n.ToIndex(_config.Language);
 
                 CBFullscreen.Text = L10n.T("Fullscreen", "全屏");
+                CBBorderless.Text = L10n.T("Borderless window", "无边框窗口化");
+                ToolTipSettings.SetToolTip(CBBorderless, L10n.T(
+                    "Frameless window (Unity -popupwindow).\nExclusive with Fullscreen.\nWorks together with Custom Resolution.",
+                    "无边框窗口运行（Unity -popupwindow）。\n与「全屏」互斥。\n可与自定义分辨率搭配。"));
                 CBCustomRes.Text = L10n.T("Custom Resolution", "自定义分辨率");
+                ToolTipSettings.SetToolTip(CBCustomRes, L10n.T(
+                    "Windowed only, not available in fullscreen.\nThe game overrides the resolution ~6s after launch;\nthe tool resizes the window afterwards and restores it on exit.",
+                    "仅窗口化下可用，勾选全屏时不可选。\n游戏启动约 6 秒后会覆盖分辨率，\n工具等它应用完再改窗口，退出时还原。"));
                 LabelCustomRes.Text = L10n.T("Resolution:", "分辨率:");
                 LabelWindowMode.Text = L10n.T("Fullscreen Mode:", "全屏模式:");
                 UpdateComboItemsPreserveSelection(ComboFullscreenMode, new[]
@@ -119,18 +128,60 @@ namespace PetitPlanetFPSUnlocker
 
         private void UpdateControlState()
         {
-            InputResX.Enabled = _config.UseCustomRes;
-            InputResY.Enabled = _config.UseCustomRes;
-            ComboFullscreenMode.Enabled = _config.Fullscreen;
+            // 以界面当前状态为准：CheckStateChanged 可能先于数据绑定写回配置触发，
+            // 那时 _config 还是旧值，读它会让 Enabled 状态慢一拍
+            var fullscreen = CBFullscreen.Checked;
+            var customRes = CBCustomRes.Checked;
+
+            // 全屏时游戏用的是桌面分辨率，自定义分辨率整项禁用
+            CBCustomRes.Enabled = !fullscreen;
+            InputResX.Enabled = !fullscreen && customRes;
+            InputResY.Enabled = !fullscreen && customRes;
+            ComboFullscreenMode.Enabled = fullscreen;
         }
 
         public void LaunchOptionsChanged(object sender, EventArgs e)
         {
+            if (_syncingLaunchOptions)
+                return;
+
+            // 「全屏」与「无边框窗口化」互斥；「全屏」下自定义分辨率没有意义，直接取消并禁用
+            _syncingLaunchOptions = true;
+            try {
+                if (ReferenceEquals(sender, CBFullscreen)) {
+                    if (CBFullscreen.Checked) {
+                        CBBorderless.Checked = false;
+                        CBCustomRes.Checked = false;
+                    }
+                }
+                else if (ReferenceEquals(sender, CBBorderless) && CBBorderless.Checked) {
+                    CBFullscreen.Checked = false;
+                }
+            }
+            finally {
+                _syncingLaunchOptions = false;
+            }
+
             UpdateControlState();
         }
 
         private void SettingsForm_Load(object sender, EventArgs e)
         {
+            // 打开时以配置为准同步一次界面，避免数据绑定的推送顺序问题
+            _syncingLaunchOptions = true;
+            try {
+                CBFullscreen.Checked = _config.Fullscreen;
+                CBBorderless.Checked = _config.BorderlessWindowed;
+                CBCustomRes.Checked = _config.UseCustomRes;
+
+                // 兼容旧配置：曾经允许「全屏 + 自定义分辨率」并存，这里让界面回到新规则
+                if (CBFullscreen.Checked)
+                    CBCustomRes.Checked = false;
+            }
+            finally {
+                _syncingLaunchOptions = false;
+            }
+
             UpdateControlState();
         }
 
