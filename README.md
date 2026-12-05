@@ -8,7 +8,7 @@
 
 <sub>Writes one integer · no injection · no file edits · signature-based locating</sub>
 
-<img alt="version" src="https://img.shields.io/badge/version-1.1.0-4EA1FF?style=flat-square">
+<img alt="version" src="https://img.shields.io/badge/version-1.1.1-4EA1FF?style=flat-square">
 <img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-24292f?style=flat-square&logo=windows&logoColor=white">
 <img alt="runtime" src="https://img.shields.io/badge/.NET-8%20Desktop%20Runtime-512BD4?style=flat-square&logo=dotnet&logoColor=white">
 <img alt="verified" src="https://img.shields.io/badge/verified-CN%20client%20only-F0B429?style=flat-square">
