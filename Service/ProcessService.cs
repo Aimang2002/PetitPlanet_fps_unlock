@@ -12,8 +12,25 @@ using PetitPlanetFPSUnlocker.Utility;
 
 namespace PetitPlanetFPSUnlocker.Service
 {
+    /// <summary>
+    /// 游戏进程的识别与接管。
+    ///
+    /// 识别**不再依赖固定进程名**：以前写死 `ProcessName == "PetitPlanet"`，把配置里的
+    /// GamePath 换成别的文件名（例如游戏自带的 anselintegrationtestapp.exe）后，进程名
+    /// 也跟着变，工具就永远匹配不到、连报错都没有。现在改成按 Unity 窗口类枚举候选进程，
+    /// 再用「配置路径 / 同名 exe / 同目录 exe / 旧版进程名」四条规则筛选，最后靠
+    /// UnityPlayer.dll 里的特征码确认——命中才写内存。
+    /// </summary>
     public class ProcessService
     {
+        /// <summary>没有配置路径时兜底用的旧版进程名</summary>
+        private const string LegacyProcessName = "PetitPlanet";
+
+        private const string UnityWindowClass = "UnityWndClass";
+
+        /// <summary>启动游戏后多久还没接管成功就提示一次，避免"看起来在跑但没生效"</summary>
+        private const int AttachTimeoutSeconds = 20;
+
         private readonly CancellationTokenSource _cts = new();
         private IntPtr _gameHandle = IntPtr.Zero;
         private int _gamePid = 0;
@@ -23,6 +40,12 @@ namespace PetitPlanetFPSUnlocker.Service
         private readonly GameDisplayService _gameDisplayService;
         private readonly DesktopModeService _desktopModeService;
         private DateTime _gameStartedAt = DateTime.MinValue;
+
+        // 启动后等待接管的起点；接管成功或提示过之后清空
+        private DateTime _awaitingAttachSince = DateTime.MinValue;
+        // 上一次挂载失败的消息，避免每秒弹一次同样的错误框
+        private string _lastAttachError = string.Empty;
+        private int _lastAttachErrorPid;
 
         public ProcessService(ConfigService configService, MemoryService memoryService, GameDisplayService gameDisplayService, DesktopModeService desktopModeService)
         {
@@ -81,6 +104,11 @@ namespace PetitPlanetFPSUnlocker.Service
             _gameHandle = pi.hProcess;
             _gameStartedAt = DateTime.UtcNow;
 
+            // 从这一刻开始等接管；超时还没挂上就提示，不再静默失败
+            _awaitingAttachSince = DateTime.UtcNow;
+            _lastAttachError = string.Empty;
+            _lastAttachErrorPid = 0;
+
             Native.CloseHandle(pi.hThread);
 
             // 全屏 + 自定义分辨率：启动后立刻把桌面切到目标分辨率（自动选最高刷新率的模式）。
@@ -120,57 +148,68 @@ namespace PetitPlanetFPSUnlocker.Service
         private async Task UnlockerPoll()
         {
             while (!_cts.IsCancellationRequested) {
+                if (!await DelayAsync(1000))
+                    return;
 
-                await Task.Delay(1000, _cts.Token);
+                var candidates = FindGameCandidates(_config.GamePath);
+                if (candidates.Count == 0) {
+                    // 按窗口识别时，进程起来到窗口出现之间有若干秒空档；这段时间**不能**还原显示状态，
+                    // 否则刚在 StartGame 里切好的桌面模式/游戏窗口偏好会被立刻撤销。
+                    if (_awaitingAttachSince == DateTime.MinValue) {
+                        // 没有在等接管的进程：外部启动的游戏已退出，还原显示状态
+                        _gameDisplayService.Restore();
+                        _desktopModeService.Restore();
+                    }
+                    else if (!IsGameRunning()) {
+                        // 工具启动的进程已经退出，且始终没挂上：还原并明确报错，别静默
+                        _gameDisplayService.Restore();
+                        _desktopModeService.Restore();
+                        ReportLaunchedGameExited();
+                    }
 
-                // 也支持"先开游戏、后开工具"：只要进程在，就挂上去
+                    CheckAttachTimeout();
+                    continue;
+                }
+
+                // 等窗口真正开始绘制：Unity 会先建窗口再出画面，太早挂载读到的是没初始化的状态
+                var ready = candidates.Where(x => ProcessUtils.IsWindowDrawing(x.Window)).ToList();
+                if (ready.Count == 0) {
+                    CheckAttachTimeout();
+                    continue;
+                }
+
+                if (TryAttach(ready) is not { } attached)
+                    continue;
+
                 Process? process;
                 try {
-                    process = Process.GetProcesses().FirstOrDefault(x => x.ProcessName == ProcessName);
+                    process = Process.GetProcessById(attached.Pid);
                 }
                 catch {
-                    continue;
+                    process = null;
                 }
+
                 if (process == null) {
-                    // 游戏没起来（或已退出），别把显示状态留在修改后的样子
-                    _gameDisplayService.Restore();
-                    _desktopModeService.Restore();
+                    _memoryService.OnGameExit();
                     continue;
-                }
-
-                while (!ProcessUtils.IsWindowDrawing(process.MainWindowHandle) && !_cts.IsCancellationRequested && !process.HasExited)
-                    await Task.Delay(1000, _cts.Token);
-
-                var gamePath = _config.GamePath;
-                if (string.IsNullOrWhiteSpace(gamePath) || !File.Exists(gamePath)) {
-                    // 没配置过路径（或路径已失效）时，直接从进程拿 exe 路径
-                    try {
-                        gamePath = process.MainModule?.FileName ?? string.Empty;
-                    }
-                    catch {
-                        gamePath = string.Empty;
-                    }
-                    if (!string.IsNullOrWhiteSpace(gamePath))
-                        _config.GamePath = gamePath;
-                }
-
-                if (!_memoryService.Start(process.Id, gamePath)) {
-                    MessageBox.Show(_memoryService.LastError + Environment.NewLine + Environment.NewLine +
-                                    L10n.T("Please verify the game path (PetitPlanet.exe) in Options → Setup.",
-                                           "请在 选项 → 路径设置 里确认游戏路径（PetitPlanet.exe）。"),
-                        L10n.T("Error", "错误"), MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    return;
                 }
 
                 _memoryService.SetPriority(_config.Priority);
+
+                _awaitingAttachSince = DateTime.MinValue;
+                _lastAttachError = string.Empty;
+                _lastAttachErrorPid = 0;
 
                 // 自定义分辨率：等游戏自己那次设置应用完，再把窗口改到目标尺寸
                 if (_gameDisplayService.HasPendingRestore && _config.UseCustomRes)
                     _ = Task.Run(() => ApplyCustomWindowSizeAsync(process));
 
-                while (!process.HasExited && !_cts.IsCancellationRequested) {
+                while (!_cts.IsCancellationRequested) {
                     _memoryService.Update();
-                    await Task.Delay(250, _cts.Token);
+                    if (process.HasExited)
+                        break;
+                    if (!await DelayAsync(250))
+                        break;
                 }
 
                 _memoryService.OnGameExit();
@@ -179,9 +218,167 @@ namespace PetitPlanetFPSUnlocker.Service
 
                 if (_gameHandle != IntPtr.Zero && _config.AutoClose) {
                     Application.Exit();
+                    return;
                 }
 
-                await Task.Delay(5000, _cts.Token);
+                if (!await DelayAsync(5000))
+                    return;
+            }
+        }
+
+        /// <summary>
+        /// 枚举所有 Unity 顶层窗口，按配置路径筛出"这是我们的游戏"的候选进程，按可信度排序。
+        /// 排序是为了：配置路径精确命中的优先于同目录的同名副本，避免误挂别的 Unity 游戏。
+        /// 静态方法，方便脱离轮询单独验证识别规则。
+        /// </summary>
+        private static List<GameCandidate> FindGameCandidates(string? gamePath)
+        {
+            var configuredPath = gamePath ?? string.Empty;
+            var configuredName = configuredPath.Length == 0 ? string.Empty : Path.GetFileNameWithoutExtension(configuredPath);
+            var configuredDir = configuredPath.Length == 0 ? string.Empty : Path.GetDirectoryName(configuredPath) ?? string.Empty;
+
+            var candidates = new List<GameCandidate>();
+            var seenPids = new HashSet<int>();
+
+            Native.EnumWindows((hWnd, _) => {
+                if (!Native.IsWindowVisible(hWnd))
+                    return true;
+
+                var className = new StringBuilder(64);
+                Native.GetClassName(hWnd, className, className.Capacity);
+                if (className.ToString() != UnityWindowClass)
+                    return true;
+
+                Native.GetWindowThreadProcessId(hWnd, out var rawPid);
+                if (rawPid == 0 || !seenPids.Add((int)rawPid))
+                    return true;
+
+                var path = ProcessUtils.GetProcessPath((int)rawPid);
+                if (path.Length == 0)
+                    return true; // 拿不到映像路径就无法确认身份，跳过
+
+                var exeName = Path.GetFileNameWithoutExtension(path);
+                var exeDir = Path.GetDirectoryName(path) ?? string.Empty;
+
+                var rank = MatchRank(path, exeName, exeDir, configuredPath, configuredName, configuredDir);
+                if (rank == int.MaxValue)
+                    return true;
+
+                candidates.Add(new GameCandidate((int)rawPid, hWnd, path, rank));
+                return true;
+            }, IntPtr.Zero);
+
+            return candidates.OrderBy(x => x.Rank).ToList();
+        }
+
+        /// <summary>越小越可信；int.MaxValue 表示不是我们的游戏</summary>
+        private static int MatchRank(string path, string exeName, string exeDir, string configuredPath, string configuredName, string configuredDir)
+        {
+            // 1. 配置里写的那个文件本身
+            if (configuredPath.Length > 0 && path.Equals(configuredPath, StringComparison.OrdinalIgnoreCase))
+                return 0;
+
+            // 2. 与配置同名的 exe（换了目录也能认）
+            if (configuredName.Length > 0 && exeName.Equals(configuredName, StringComparison.OrdinalIgnoreCase))
+                return 1;
+
+            // 3. 与配置同目录的 exe：用启动器直接开游戏时，跑的是同目录的另一个主程序
+            if (configuredDir.Length > 0 && exeDir.Equals(configuredDir, StringComparison.OrdinalIgnoreCase))
+                return 2;
+
+            // 4. 旧版兜底：没配路径时仍然认 PetitPlanet
+            if (exeName.Equals(LegacyProcessName, StringComparison.OrdinalIgnoreCase))
+                return 3;
+
+            return int.MaxValue;
+        }
+
+        /// <summary>
+        /// 按优先级依次尝试挂载：OpenProcess → 找 UnityPlayer.dll → 特征码命中 → 值域校验。
+        /// 只有特征码真命中才算挂上，所以候选里混进别的 Unity 游戏也不会被误写。
+        /// </summary>
+        private GameCandidate? TryAttach(List<GameCandidate> candidates)
+        {
+            var lastError = string.Empty;
+            var lastPid = 0;
+
+            foreach (var candidate in candidates) {
+                if (_cts.IsCancellationRequested)
+                    return null;
+
+                if (_memoryService.Start(candidate.Pid, candidate.Path))
+                    return candidate;
+
+                lastError = _memoryService.LastError;
+                lastPid = candidate.Pid;
+            }
+
+            // 同一个进程的同一种失败只报一次，避免每秒刷屏
+            if (lastError.Length > 0 && (lastPid != _lastAttachErrorPid || lastError != _lastAttachError)) {
+                _lastAttachErrorPid = lastPid;
+                _lastAttachError = lastError;
+                // 已经把具体原因告诉用户了，不必再叠加一条"超时没接管"的提示
+                _awaitingAttachSince = DateTime.MinValue;
+                MessageBox.Show(
+                    lastError + Environment.NewLine + Environment.NewLine +
+                    L10n.T("Please verify the game path (PetitPlanet.exe) in Options → Setup.",
+                           "请在 选项 → 路径设置 里确认游戏路径（PetitPlanet.exe）。"),
+                    L10n.T("Error", "错误"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+
+            return null;
+        }
+
+        /// <summary>启动游戏后一直没接管成功：明确告诉用户，别再静默</summary>
+        private void CheckAttachTimeout()
+        {
+            if (_awaitingAttachSince == DateTime.MinValue)
+                return;
+
+            if ((DateTime.UtcNow - _awaitingAttachSince).TotalSeconds < AttachTimeoutSeconds)
+                return;
+
+            _awaitingAttachSince = DateTime.MinValue;
+
+            MessageBox.Show(
+                L10n.T(
+                    $"The game was started, but it could not be hooked within {AttachTimeoutSeconds} seconds.{Environment.NewLine}{Environment.NewLine}" +
+                    $"Make sure the path in Options → Setup points to the game's own executable (the .exe next to the <name>_Data folder), " +
+                    $"and that the game window is actually visible.{Environment.NewLine}{Environment.NewLine}" +
+                    $"Current path:{Environment.NewLine}{_config.GamePath}",
+                    $"游戏已启动，但 {AttachTimeoutSeconds} 秒内没能接管。{Environment.NewLine}{Environment.NewLine}" +
+                    $"请确认 选项 → 路径设置 指向的是游戏自己的主程序（与 <名字>_Data 文件夹同目录的那个 exe），" +
+                    $"并且游戏窗口确实显示出来了。{Environment.NewLine}{Environment.NewLine}" +
+                    $"当前路径：{Environment.NewLine}{_config.GamePath}"),
+                L10n.T("Error", "错误"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        /// <summary>工具启动的游戏在接管前就退出了：多半是路径或启动参数不对</summary>
+        private void ReportLaunchedGameExited()
+        {
+            _awaitingAttachSince = DateTime.MinValue;
+
+            MessageBox.Show(
+                L10n.T(
+                    $"The game process exited before it could be hooked.{Environment.NewLine}{Environment.NewLine}" +
+                    $"Check that the path in Options → Setup is the game's own executable (the .exe next to the <name>_Data folder), " +
+                    $"and that it starts correctly when launched on its own.{Environment.NewLine}{Environment.NewLine}" +
+                    $"Current path:{Environment.NewLine}{_config.GamePath}",
+                    $"游戏进程在接管前就退出了。{Environment.NewLine}{Environment.NewLine}" +
+                    $"请确认 选项 → 路径设置 指向的是游戏自己的主程序（与 <名字>_Data 文件夹同目录的那个 exe），" +
+                    $"并且这个程序单独启动时能正常进入游戏。{Environment.NewLine}{Environment.NewLine}" +
+                    $"当前路径：{Environment.NewLine}{_config.GamePath}"),
+                L10n.T("Error", "错误"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        private async Task<bool> DelayAsync(int milliseconds)
+        {
+            try {
+                await Task.Delay(milliseconds, _cts.Token);
+                return true;
+            }
+            catch (OperationCanceledException) {
+                return false;
             }
         }
 
@@ -240,7 +437,7 @@ namespace PetitPlanetFPSUnlocker.Service
             }
         }
 
-        private const string ProcessName = "PetitPlanet";
+        private sealed record GameCandidate(int Pid, IntPtr Window, string Path, int Rank);
 
         private string BuildCommandLine()
         {

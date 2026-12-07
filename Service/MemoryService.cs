@@ -101,7 +101,7 @@ namespace PetitPlanetFPSUnlocker.Service
   {SignatureText}
 
   在 UnityPlayer.dll 里没找到这段（也可能是本工具还没适配新版本）。
-  请把 Player.log / 游戏版本号反馈出来，按 README 的「怎么找的」重新取样。";
+  请附上游戏版本号反馈，通常需要针对新的构建重新取样特征码。";
                 Detach();
                 return false;
             }

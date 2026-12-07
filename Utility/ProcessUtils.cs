@@ -25,6 +25,37 @@ namespace PetitPlanetFPSUnlocker.Utility
             return sb.ToString();
         }
 
+        /// <summary>
+        /// 按 pid 取进程映像的完整路径；拿不到就返回空串。
+        /// 用 QUERY_LIMITED_INFORMATION 而不是 QUERY_INFORMATION，普通权限下也能读自己的进程。
+        /// </summary>
+        public static string GetProcessPath(int processId)
+        {
+            if (processId <= 0)
+                return string.Empty;
+
+            var handle = Native.OpenProcess(ProcessAccess.QUERY_LIMITED_INFORMATION, false, (uint)processId);
+            if (handle != IntPtr.Zero) {
+                try {
+                    var path = GetProcessPath(handle);
+                    if (path.Length > 0)
+                        return path;
+                }
+                finally {
+                    Native.CloseHandle(handle);
+                }
+            }
+
+            // 兜底：某些受保护进程拒绝 QUERY_LIMITED_INFORMATION，退回 .NET 的 MainModule
+            try {
+                using var process = Process.GetProcessById(processId);
+                return process.MainModule?.FileName ?? string.Empty;
+            }
+            catch {
+                return string.Empty;
+            }
+        }
+
         public static IntPtr GetWindowFromProcessId(int processId)
         {
             IntPtr windowHandle = IntPtr.Zero;
