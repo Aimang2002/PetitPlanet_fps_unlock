@@ -212,13 +212,15 @@ namespace PetitPlanetFPSUnlocker.Service
 
         private static string? ResolveSubKey(string gamePath)
         {
-            // 优先从 app.info 读公司/产品名：<GameDir>\PetitPlanet_Data\app.info，两行分别是 company / product
+            // 优先从 app.info 读公司/产品名：<GameDir>\<exe 名>_Data\app.info，两行分别是 company / product
+            // 数据目录名跟着 exe 名走（改名启动时是 anselintegrationtestapp_Data），所以两套都试
             try {
                 if (!string.IsNullOrWhiteSpace(gamePath)) {
                     var dir = System.IO.Path.GetDirectoryName(gamePath);
                     if (!string.IsNullOrWhiteSpace(dir)) {
-                        var info = System.IO.Path.Combine(dir, "PetitPlanet_Data", "app.info");
-                        if (System.IO.File.Exists(info)) {
+                        var exeName = System.IO.Path.GetFileNameWithoutExtension(gamePath);
+                        var info = FindAppInfo(dir, exeName);
+                        if (info != null) {
                             var lines = System.IO.File.ReadAllLines(info);
                             if (lines.Length >= 2 && !string.IsNullOrWhiteSpace(lines[0]) && !string.IsNullOrWhiteSpace(lines[1])) {
                                 var candidate = $@"Software\{lines[0].Trim()}\{lines[1].Trim()}";
@@ -236,6 +238,24 @@ namespace PetitPlanetFPSUnlocker.Service
 
             using var fallback = Registry.CurrentUser.OpenSubKey(FallbackSubKey);
             return fallback != null ? FallbackSubKey : null;
+        }
+
+        /// <summary>找 app.info：先按 exe 名推数据目录，找不到再退回官方目录名</summary>
+        private static string? FindAppInfo(string gameDir, string? exeName)
+        {
+            var names = new List<string>();
+            if (!string.IsNullOrWhiteSpace(exeName))
+                names.Add(exeName + "_Data");
+            if (!names.Contains("PetitPlanet_Data"))
+                names.Add("PetitPlanet_Data");
+
+            foreach (var name in names) {
+                var info = System.IO.Path.Combine(gameDir, name, "app.info");
+                if (System.IO.File.Exists(info))
+                    return info;
+            }
+
+            return null;
         }
 
         private static string? FindValue(RegistryKey key, string? prefix, string? regex = null)

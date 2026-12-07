@@ -17,7 +17,7 @@ namespace PetitPlanetFPSUnlocker
 {
     public partial class SetupForm : Form
     {
-        private CancellationTokenSource _cts;
+        private readonly CancellationTokenSource _cts = new();
 
         private readonly ConfigService _configService;
         private readonly Config _config;
@@ -41,13 +41,12 @@ namespace PetitPlanetFPSUnlocker
                 $"如果上方未列出你的游戏，你可以：{Environment.NewLine}1. 现在启动游戏，解锁器将自动检测游戏路径{Environment.NewLine}2. 点击下方的浏览按钮手动选择");
             BtnBrowse.Text = L10n.T("Browse", "浏览");
             BtnConfirm.Text = L10n.T("Confirm", "确认");
-            BrowseDialog.Filter = L10n.T("Executable Files (*.exe)|PetitPlanet.exe", "可执行文件 (*.exe)|PetitPlanet.exe");
-            BrowseDialog.Title = L10n.T("Select PetitPlanet.exe", "选择 PetitPlanet.exe");
+            BrowseDialog.Filter = L10n.T("Executable Files (*.exe)|*.exe", "可执行文件 (*.exe)|*.exe");
+            BrowseDialog.Title = L10n.T("Select the game executable", "选择游戏主程序");
         }
 
         private void SetupForm_Load(object sender, EventArgs e)
         {
-            _cts = new();
             Task.Run(PollProcess, _cts.Token);
 
             LabelCurrentPath.Text = L10n.T($"Current Path: {_config.GamePath}", $"当前路径: {_config.GamePath}");
@@ -62,66 +61,78 @@ namespace PetitPlanetFPSUnlocker
             _configService.Save();
         }
 
+        /// <summary>
+        /// 等用户把游戏开起来，自动记下它的路径。
+        /// 注意：这里**只读路径、不结束游戏**——旧版"找到就 TerminateProcess"会直接把玩家
+        /// 正在跑的游戏杀掉，是上游遗留的破坏性行为。
+        /// </summary>
         private async Task PollProcess()
         {
             // System.Diagnostics.Process 打不开游戏的进程信息，所以用 Win32 枚举窗口
             while (!_cts.Token.IsCancellationRequested)
             {
-                await Task.Delay(1000);
-                IntPtr windowHandle = IntPtr.Zero;
-                IntPtr processHandle = IntPtr.Zero;
-                string processPath = string.Empty;
+                try { await Task.Delay(1000, _cts.Token); }
+                catch (OperationCanceledException) { return; }
 
-                Native.EnumWindows((hWnd, lParam) =>
-                {
-                    const int maxCount = 256;
-                    StringBuilder sb = new StringBuilder(maxCount);
-
-                    Native.GetClassName(hWnd, sb, maxCount);
-                    if (sb.ToString() == "UnityWndClass")
-                    {
-                        Native.GetWindowThreadProcessId(hWnd, out var pid);
-                        processHandle = Native.OpenProcess(
-                            ProcessAccess.QUERY_LIMITED_INFORMATION |
-                            ProcessAccess.TERMINATE |
-                            StandardAccess.SYNCHRONIZE, false, pid);
-                        var foundPath = ProcessUtils.GetProcessPath(processHandle);
-                        if (!foundPath.EndsWith(GameExeName, StringComparison.OrdinalIgnoreCase))
-                            return true;
-
-                        windowHandle = hWnd;
-                        processPath = foundPath;
-                        return false;
-                    }
-
-                    return true;
-                }, IntPtr.Zero);
-
-                if (windowHandle == IntPtr.Zero)
+                var processPath = FindRunningGamePath();
+                if (processPath == null)
                     continue;
 
-                Native.TerminateProcess(processHandle, 0);
-                Native.CloseHandle(processHandle);
-
-                if (string.IsNullOrEmpty(processPath))
-                {
-                    MessageBox.Show(
-                        L10n.T($"Failed to find process path{Environment.NewLine}Please use \"Browse\" instead",
-                               $"无法获取进程路径{Environment.NewLine}请点击“浏览”手动选择"),
-                        L10n.T("Error", "错误"),
-                        MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    return;
-                }
-
-                MessageBox.Show(
-                    L10n.T($"Game Found!{Environment.NewLine}{processPath}", $"已找到游戏！{Environment.NewLine}{processPath}"),
-                    L10n.T("Success", "成功"), MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-
                 _config.GamePath = processPath;
-                Invoke(Close);
-            }
+                _configService.Save();
 
+                Invoke(() =>
+                {
+                    MessageBox.Show(this,
+                        L10n.T($"Game Found!{Environment.NewLine}{processPath}", $"已找到游戏！{Environment.NewLine}{processPath}"),
+                        L10n.T("Success", "成功"), MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                    Close();
+                });
+                return;
+            }
+        }
+
+        /// <summary>枚举 Unity 窗口，返回第一个"数据目录与 exe 同名"的游戏路径</summary>
+        private static string? FindRunningGamePath()
+        {
+            string? found = null;
+
+            Native.EnumWindows((hWnd, lParam) =>
+            {
+                var className = new StringBuilder(256);
+                Native.GetClassName(hWnd, className, className.Capacity);
+                if (className.ToString() != "UnityWndClass")
+                    return true;
+
+                Native.GetWindowThreadProcessId(hWnd, out var pid);
+                if (pid == 0)
+                    return true;
+
+                var processHandle = Native.OpenProcess(ProcessAccess.QUERY_LIMITED_INFORMATION, false, pid);
+                if (processHandle == IntPtr.Zero)
+                    return true;
+
+                try {
+                    var path = ProcessUtils.GetProcessPath(processHandle);
+                    if (path.Length == 0)
+                        return true;
+
+                    // Unity 的数据目录名 = exe 名 + "_Data"，用这个确认它确实是游戏主程序
+                    var directory = Path.GetDirectoryName(path) ?? string.Empty;
+                    var dataDir = Path.Combine(directory, Path.GetFileNameWithoutExtension(path) + "_Data");
+                    if (!Directory.Exists(dataDir))
+                        return true;
+
+                    found = path;
+                    return false;
+                }
+                finally {
+                    Native.CloseHandle(processHandle);
+                }
+            }, IntPtr.Zero);
+
+            return found;
         }
 
         private void SearchGamePath()
@@ -180,21 +191,16 @@ namespace PetitPlanetFPSUnlocker
 
             var selectedFile = BrowseDialog.FileName;
             var fileName = Path.GetFileNameWithoutExtension(selectedFile);
-            var directory = Path.GetDirectoryName(selectedFile);
+            var directory = Path.GetDirectoryName(selectedFile) ?? string.Empty;
 
-            if (fileName != "PetitPlanet")
+            // 只要求"像 Unity 游戏的主程序"：与 <exe 名>_Data 同目录，或目录里有 UnityPlayer.dll。
+            // 不再写死必须是 PetitPlanet.exe —— 游戏自带的 anselintegrationtestapp.exe 完全等价。
+            if (!Directory.Exists(Path.Combine(directory, fileName + "_Data")) &&
+                !File.Exists(Path.Combine(directory, "UnityPlayer.dll")))
             {
                 MessageBox.Show(
-                    L10n.T($"Please select the game exe{Environment.NewLine}{GameExeName}",
-                           $"请选择游戏主程序{Environment.NewLine}{GameExeName}"),
-                    L10n.T("Error", "错误"), MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            var dataDir = Path.Combine(directory, $"{fileName}_Data");
-            if (!Directory.Exists(dataDir))
-            {
-                MessageBox.Show(L10n.T("That's not the right place", "所选目录不是有效的游戏目录"),
+                    L10n.T($"Please select the game exe{Environment.NewLine}(the .exe next to the <name>_Data folder)",
+                           $"请选择游戏主程序{Environment.NewLine}（与 <名字>_Data 文件夹同目录的那个 exe）"),
                     L10n.T("Error", "错误"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
@@ -205,7 +211,7 @@ namespace PetitPlanetFPSUnlocker
 
         private void BtnConfirm_Click(object sender, EventArgs e)
         {
-            var selectedPath = (string)ComboResult.SelectedItem;
+            var selectedPath = ComboResult.SelectedItem as string;
             if (string.IsNullOrEmpty(selectedPath))
                 return;
 
