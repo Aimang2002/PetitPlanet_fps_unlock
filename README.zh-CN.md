@@ -8,7 +8,7 @@
 
 <sub>只写一个整数 · 不注入 · 不改游戏文件 · 特征码定位</sub>
 
-<img alt="version" src="https://img.shields.io/badge/version-1.2.0-4EA1FF?style=flat-square">
+<img alt="version" src="https://img.shields.io/badge/version-1.2.1-4EA1FF?style=flat-square">
 <img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-24292f?style=flat-square&logo=windows&logoColor=white">
 <img alt="runtime" src="https://img.shields.io/badge/.NET-8%20Desktop%20Runtime-512BD4?style=flat-square&logo=dotnet&logoColor=white">
 <img alt="verified" src="https://img.shields.io/badge/verified-CN%20client%20only-F0B429?style=flat-square">
@@ -34,12 +34,29 @@
 | --- | --- |
 | **解除帧率上限** | 改写 Unity 的目标帧率；游戏在登录等时机会写回 60，工具每 250 ms 重新写回 |
 | **特征码定位** | 运行时扫描 `UnityPlayer.dll` 的限帧代码反推变量地址，游戏小更新不必重编 |
+| **不认进程名** | 按「路径设置」里的 exe 识别游戏（Unity 窗口 + 同名/同目录/同文件），改名后的主程序（如 `anselintegrationtestapp.exe`）同样能用 |
 | **安全边界** | 命中后先校验值域（-1..100000）再写入；特征码不匹配直接拒绝运行，不盲写地址 |
 | **后台降帧** | 游戏失焦时降到 10 fps，回到游戏自动恢复；另有进程优先级、托盘、自动关闭、最小化启动 |
 | **启动参数** | 无边框窗口化 / 无边框 / 独占全屏、指定显示器；「无边框窗口化」与「全屏」互斥 |
 | **自定义分辨率** | 全屏与窗口化均可用：全屏走临时切换桌面显示模式（自动选该分辨率下最高刷新率），窗口化走启动后改窗口 |
 | **自动挂载** | 先开游戏再开工具也行，检测到进程即接管 |
 | **更新检测** | 查询 GitHub Releases 最新版本，同一版本 7 天内只提醒一次；断网时静默 |
+
+## 与上游的差异
+
+本仓库是 [AizawaHikaru233/PetitPlanet_fps_unlock](https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock) 的 fork，
+在上游 v1.1.1 的基础上修掉了一批「改了路径就不工作、而且不报错」的问题：
+
+| 问题 | 现象 | 修复 |
+| --- | --- | --- |
+| **识别写死进程名** | 把路径指向游戏自带的 `anselintegrationtestapp.exe`（与 `PetitPlanet.exe` 同一二进制、改名启动）后，既不报错也不解锁 | 改按「路径设置」里的 exe + Unity 窗口 + 特征码确认来识别，不再看进程名 |
+| **挂载失败静默** | 匹配不到进程时每秒空转，界面、托盘、配置全都正常，看不出没生效 | 启动后 20 秒未接管会明确提示；游戏在接管前退出也会报错 |
+| **失败后不再重试** | 一次挂载失败就让后台轮询永久退出，只能重启工具 | 记录错误（同因去重）后继续重试 |
+| **路径设置会杀游戏** | Setup 自动检测到 Unity 窗口后 `TerminateProcess` 直接结束游戏，且不匹配分支漏 `CloseHandle` | 只读路径、不结束进程，句柄正确释放 |
+| **只认 `PetitPlanet.exe`** | 浏览按钮强制文件名，改名后的主程序选不了 | 改为校验「与 `<名字>_Data` 同目录 / 目录内有 `UnityPlayer.dll`」 |
+| **`app.info` 目录写死** | 改名启动时找不到 `PetitPlanet_Data`，注册表反查失败 | 按 exe 名推导数据目录，保留官方名兜底 |
+| **游戏目录检查用 CWD** | 从别处启动时漏判"工具被放进游戏目录" | 改为检查自身所在目录，并识别 `UnityPlayer.dll` |
+| **配置归属校验写死**（随上游 v1.1.1 合并） | 会把改名后的路径当成"别的解帧工具"清空 | 按 `app.info` 的产品名 / Unity 目录结构判断归属 |
 
 ## 界面
 

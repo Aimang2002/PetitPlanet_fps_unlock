@@ -8,7 +8,7 @@
 
 <sub>Writes one integer · no injection · no file edits · signature-based locating</sub>
 
-<img alt="version" src="https://img.shields.io/badge/version-1.2.0-4EA1FF?style=flat-square">
+<img alt="version" src="https://img.shields.io/badge/version-1.2.1-4EA1FF?style=flat-square">
 <img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-24292f?style=flat-square&logo=windows&logoColor=white">
 <img alt="runtime" src="https://img.shields.io/badge/.NET-8%20Desktop%20Runtime-512BD4?style=flat-square&logo=dotnet&logoColor=white">
 <img alt="verified" src="https://img.shields.io/badge/verified-CN%20client%20only-F0B429?style=flat-square">
@@ -35,12 +35,30 @@
 | --- | --- |
 | **FPS unlock** | Rewrites Unity's target frame rate. The game writes 60 back (e.g. after login); the tool re-applies your value every 250 ms |
 | **Signature locating** | Scans the limiter code in `UnityPlayer.dll` at runtime and derives the variable address — small game updates don't need a rebuild |
+| **No hardcoded process name** | The game is identified from the exe in *Options → Setup* (Unity window + same file / same name / same folder), so a renamed main executable such as `anselintegrationtestapp.exe` works too |
 | **Safety boundary** | The address is validated (-1..100000) before writing; if the signature doesn't match the tool refuses to run instead of writing blindly |
 | **Power saving** | Drops to 10 fps when the game loses focus, restores on return; plus process priority, tray icon, auto-close, start minimized |
 | **Launch options** | Borderless window / borderless fullscreen / exclusive fullscreen and monitor selection; borderless window and fullscreen are mutually exclusive |
 | **Custom resolution** | Works in fullscreen and windowed mode. Fullscreen: temporarily switches the desktop display mode (picks the highest refresh rate available for that resolution) and restores it on exit. Windowed: resizes the game window after the game applies its own settings |
 | **Auto attach** | Start the game first if you like; the tool takes over as soon as the process appears |
 | **Update check** | Queries the latest GitHub release, at most one reminder per version per 7 days, silent when offline |
+
+## Changes from upstream
+
+This repository is a fork of
+[AizawaHikaru233/PetitPlanet_fps_unlock](https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock) and fixes a
+class of "point it at a different exe and it silently stops working" bugs on top of upstream v1.1.1:
+
+| Issue | Symptom | Fix |
+| --- | --- | --- |
+| **Hardcoded process name** | Pointing the path at the game's own `anselintegrationtestapp.exe` (same binary as `PetitPlanet.exe`, started under a different name) left the tool doing nothing, with no error at all | The game is identified from the exe in *Options → Setup* plus a Unity window and a matching signature — the process name is not consulted |
+| **Silent attach failures** | When no process matched, the poll spun every second while the UI, tray and config all looked fine | A 20-second attach timeout is reported, and a game that exits before being hooked is reported too |
+| **No retry after a failure** | One failed attach killed the background poll for good; only a restart helped | The error is reported once per cause and the poll keeps retrying |
+| **Setup killed the game** | Auto-detection called `TerminateProcess` on the Unity window it found, and leaked the handle on the mismatch path | It now only reads the path; handles are released properly |
+| **`PetitPlanet.exe` only** | The Browse button rejected any other file name | It validates "has a `<name>_Data` folder beside it / folder contains `UnityPlayer.dll`" instead |
+| **Hardcoded `app.info` folder** | A renamed executable had no `PetitPlanet_Data`, so the registry lookup failed | The data folder is derived from the exe name, falling back to the official one |
+| **Game-folder check used the CWD** | Launching from elsewhere missed the "don't put the tool in the game folder" guard | It checks the tool's own directory and also recognises `UnityPlayer.dll` |
+| **Hardcoded config ownership check** (merged from upstream v1.1.1) | A renamed path was treated as "another unlocker" and silently cleared | Ownership is decided from `app.info`'s product name and the Unity folder layout |
 
 ## Screenshots
 
