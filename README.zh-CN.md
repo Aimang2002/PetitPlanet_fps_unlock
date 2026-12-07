@@ -102,7 +102,7 @@ F3 0F 5E C8              divss xmm1, xmm0                 ; 1/fps 帧预算
 3. 填入帧率，点 **Start Game**；或自行先启动游戏，工具会自动挂载
 4. `Options → Settings` 调整后台降帧 / 优先级 / 启动参数
 
-配置保存在 exe 同目录的 `fps_config.json`。
+配置保存在 exe 同目录的 `PetitPlanetFPSUnlocker.json`，因此和其它解帧工具放在同一目录也不会互相覆盖。旧版的 `fps_config.json` 会在首次启动时迁移一次——仅当它记录的游戏路径属于本作。
 
 ## 已知限制
 

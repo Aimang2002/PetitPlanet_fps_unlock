@@ -6,6 +6,7 @@ publish/
 
 # the tool writes its settings next to the exe
 fps_config.json
+PetitPlanetFPSUnlocker.json
 
 # IDEs
 .vs/

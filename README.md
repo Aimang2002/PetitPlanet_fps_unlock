@@ -106,7 +106,7 @@ The ceiling is the current display refresh rate: vsync stays on.
 3. Set the frame rate and press **Start Game** — or start the game yourself; the tool attaches automatically
 4. `Options → Settings` for power saving, priority and launch options
 
-Settings live in `fps_config.json` next to the exe.
+Settings live in `PetitPlanetFPSUnlocker.json` next to the exe, so this tool can sit in the same folder as other unlockers without overwriting their config. An existing `fps_config.json` is migrated once on first launch, but only when its game path belongs to this game.
 
 ## Limitations
 

@@ -85,12 +85,44 @@ namespace PetitPlanetFPSUnlocker
         {
             _windowLocation = Location;
             _windowSize = Size;
-            if (_config.AutoStart)
-                BtnStartGame_Click(null, null);
-            else if (_config.StartMinimized)
+
+            NotifyConfigIssueIfNeeded();
+
+            // 配置里的路径被判定为别的解锁器时不要自动启动：否则会立刻弹出路径设置对话框打断用户
+            if (_configService.GamePathWasForeign) {
                 WindowState = FormWindowState.Minimized;
+            }
+            else if (_config.AutoStart) {
+                BtnStartGame_Click(null, null);
+            }
+            else if (_config.StartMinimized) {
+                WindowState = FormWindowState.Minimized;
+            }
 
             _ = CheckForUpdatesAsync(false);
+        }
+
+        /// <summary>
+        /// 同目录可能放着其它解帧工具（它们仍用旧的 fps_config.json）。
+        /// 这里把「路径不属于本作」和「配置已迁移」两种情况各提示一次。
+        /// </summary>
+        private void NotifyConfigIssueIfNeeded()
+        {
+            if (_configService.GamePathWasForeign) {
+                NotifyIconMain.BalloonTipTitle = L10n.T("Game path ignored", "已忽略配置里的游戏路径");
+                NotifyIconMain.BalloonTipText = L10n.T(
+                    "The saved game path belongs to another unlocker, so it was cleared. Pick this game's path in Options → Setup.",
+                    "配置里的游戏路径属于其它解帧工具，已清空。请在 选项 → 路径设置 里重新选择本作的路径。");
+                NotifyIconMain.ShowBalloonTip(10000);
+            }
+            else if (_configService.ConfigWasMigrated) {
+                NotifyIconMain.BalloonTipTitle = L10n.T("Settings moved", "配置已迁移");
+                NotifyIconMain.BalloonTipText = string.Format(
+                    L10n.T("Settings were moved to {0}, so this tool no longer shares one config file with other unlockers.",
+                           "设置已迁移到 {0}，本工具不再与其它解帧工具共用同一个配置文件。"),
+                    AppInfo.ConfigFileName);
+                NotifyIconMain.ShowBalloonTip(10000);
+            }
         }
 
         /// <summary>启动时静默检查更新；About 里的按钮走 manual=true，会明确回显结果</summary>
