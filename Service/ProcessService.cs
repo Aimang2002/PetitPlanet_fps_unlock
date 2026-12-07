@@ -23,9 +23,6 @@ namespace PetitPlanetFPSUnlocker.Service
     /// </summary>
     public class ProcessService
     {
-        /// <summary>没有配置路径时兜底用的旧版进程名</summary>
-        private const string LegacyProcessName = "PetitPlanet";
-
         private const string UnityWindowClass = "UnityWndClass";
 
         /// <summary>启动游戏后多久还没接管成功就提示一次，避免"看起来在跑但没生效"</summary>
@@ -286,8 +283,10 @@ namespace PetitPlanetFPSUnlocker.Service
             if (configuredDir.Length > 0 && exeDir.Equals(configuredDir, StringComparison.OrdinalIgnoreCase))
                 return 2;
 
-            // 4. 旧版兜底：没配路径时仍然认 PetitPlanet
-            if (exeName.Equals(LegacyProcessName, StringComparison.OrdinalIgnoreCase))
+            // 4. 没有可用配置（首次运行、配置被清空）时，靠 app.info 判断归属：
+            //    官方名与改名后的主程序都认，其它米哈游 Unity 游戏（原神/绝区零）不认。
+            //    以前这里只比对字面量 "PetitPlanet"，改名启动就再也挂不上。
+            if (AppInfo.LooksLikeOurGame(path))
                 return 3;
 
             return int.MaxValue;

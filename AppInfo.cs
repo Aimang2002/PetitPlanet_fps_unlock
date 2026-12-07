@@ -81,6 +81,41 @@ namespace PetitPlanetFPSUnlocker
             }
         }
 
+        /// <summary>
+        /// 自动挂载时的严格判定：只认官方文件名，或 app.info 明确写着本作的那种。
+        ///
+        /// 比 <see cref="IsOwnGamePath"/> 严格，因为这里没有"用户明确选过这个路径"这层信任：
+        /// 退回"目录里有 UnityPlayer.dll"会放过其它 Unity 游戏，而在自动挂载场景下
+        /// 猜错就是往别人进程里写内存。
+        /// </summary>
+        public static bool LooksLikeOurGame(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return false;
+
+            try {
+                var fileName = System.IO.Path.GetFileName(path);
+                if (fileName.Length == 0)
+                    return false;
+
+                foreach (var name in GameExeNames) {
+                    if (string.Equals(fileName, name, StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+
+                var directory = System.IO.Path.GetDirectoryName(path);
+                if (string.IsNullOrWhiteSpace(directory))
+                    return false;
+
+                var exeName = System.IO.Path.GetFileNameWithoutExtension(fileName);
+                var appInfo = ReadAppInfo(directory, exeName);
+                return appInfo != null && IsGameAppInfo(appInfo.Value.Company, appInfo.Value.Product);
+            }
+            catch {
+                return false;
+            }
+        }
+
         private static (string Company, string Product)? ReadAppInfo(string directory, string exeName)
         {
             var candidates = new[]
