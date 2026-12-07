@@ -18,7 +18,11 @@ namespace PetitPlanetFPSUnlocker
         [STAThread]
         static void Main()
         {
-            if (File.Exists("PetitPlanet.exe"))
+            // 防止把工具塞进游戏目录：看自身所在目录，而不是当前工作目录
+            // （用 CWD 判断时从别处启动会漏判；加 UnityPlayer.dll 也覆盖改名后的游戏目录）
+            var appDir = AppContext.BaseDirectory;
+            if (File.Exists(Path.Combine(appDir, "PetitPlanet.exe")) ||
+                File.Exists(Path.Combine(appDir, "UnityPlayer.dll")))
             {
                 MessageBox.Show(
                     L10n.T("Do not place the unlocker in the game folder.", "请不要将解锁器放在游戏目录中。"),
